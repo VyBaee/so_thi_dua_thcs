@@ -68,7 +68,11 @@ router.post('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res)
     const { date, note, groupId, members } = input;
 
     try {
-        const { evaluateMember } = await evaluatorModule;
+        const { evaluateMember, findDecimalScores } = await evaluatorModule;
+
+        if (members.some(m => findDecimalScores(m.scoreRawInput).length > 0)) {
+            return res.status(400).json({ success: false, message: 'Chỉ nhận điểm nguyên, không nhập điểm lẻ như 8.5.' });
+        }
 
         const groupStudentIds = new Set(await fetchGroupStudents(groupId));
         if (members.some(m => !groupStudentIds.has(m.studentId))) {

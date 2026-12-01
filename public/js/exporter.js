@@ -1,15 +1,26 @@
-import { persistState } from './config.js';
+import { persistState, hasMarks } from './config.js';
 import { evaluateMember } from './evaluator.js';
 import { showToast } from './actions.js';
-
-let lastSavedPayloadStr = '';
 
 export async function saveCurrentGroupToDB(appState) {
     persistState(appState);
     const group = appState.groups[appState.activeGroupIndex];
     const criteria = appState.criteria;
-    const dateVal = document.getElementById('recordDate').value || new Date().toISOString().split('T')[0];
+    const dateVal = document.getElementById('recordDate').value;
     const noteVal = document.getElementById('recordNote').value.trim();
+
+    if (!dateVal) {
+        showToast('Hãy chọn ngày chấm trước khi lưu.', '⚠️');
+        return;
+    }
+    if (group.members.length === 0) {
+        showToast(`${group.name} chưa có học sinh nào để lưu.`, '⚠️');
+        return;
+    }
+    if (group.draftDate && group.draftDate !== dateVal && group.members.some(hasMarks)) {
+        const ok = window.confirm(`Dấu chấm của ${group.name} được nhập khi đang chọn ngày ${group.draftDate}, nhưng bạn đang lưu cho ngày ${dateVal}.\n\nVẫn lưu cho ngày ${dateVal}?`);
+        if (!ok) return;
+    }
 
     const payload = {
         date: dateVal,
@@ -40,47 +51,43 @@ export async function saveCurrentGroupToDB(appState) {
         })
     };
 
-    lastSavedPayloadStr = JSON.stringify(payload, null, 2);
-
+    const btn = document.getElementById('btnSaveGroup');
     const dot = document.getElementById('dbStatusDot');
     const txt = document.getElementById('dbStatusText');
+    btn.disabled = true;
     dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block animate-ping';
-    txt.textContent = 'Đang gửi tới Node.js API...';
+    txt.textContent = 'Đang lưu...';
 
-    // Gọi API Backend Node.js
+    const fail = (message) => {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400 inline-block';
+        txt.textContent = 'Chưa lưu được';
+        showToast(`Chưa lưu được: ${message}`, '⚠️');
+    };
+
     try {
         const res = await fetch('/api/evaluations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: lastSavedPayloadStr
+            body: JSON.stringify(payload)
         });
-        const result = await res.json();
+        const result = await res.json().catch(() => null);
+
+        // Chỉ báo thành công khi server xác nhận
+        if (!res.ok || !result?.success) {
+            fail(result?.message || `Máy chủ báo lỗi (mã ${res.status}).`);
+            return;
+        }
+
+        group.draftDate = dateVal;
+        persistState(appState);
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
-        txt.textContent = result.message || `Đã lưu ${group.name} lúc ${new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}`;
+        txt.textContent = `Đã lưu ${group.name} lúc ${new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}`;
+        showToast(result.message, '✅');
     } catch (err) {
-        dot.className = 'w-2 h-2 rounded-full bg-rose-400 inline-block';
-        txt.textContent = 'Lỗi kết nối Server (Đã lưu tạm LocalStorage)';
+        fail('Không kết nối được máy chủ. Bản nháp vẫn còn trên trình duyệt này.');
+    } finally {
+        btn.disabled = false;
     }
-
-    // Hiển thị Modal xem trước JSON Payload
-    document.getElementById('jsonPayloadViewer').textContent = lastSavedPayloadStr;
-    const modal = document.getElementById('apiPayloadModal');
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-}
-
-export function copyPayloadText() {
-    const textarea = document.createElement('textarea');
-    textarea.value = lastSavedPayloadStr;
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-        document.execCommand('copy');
-        showToast('Đã copy JSON chuẩn cho Node.js Backend!', '📋');
-    } catch (e) {
-        showToast('Không thể copy tự động.', '⚠️');
-    }
-    document.body.removeChild(textarea);
 }
 
 export function exportCurrentGroupCSV(appState) {

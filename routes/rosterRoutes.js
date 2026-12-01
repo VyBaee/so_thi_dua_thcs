@@ -95,6 +95,31 @@ router.post('/students', requireAuth, requireRoles('admin', 'teacher'), async (r
     }
 });
 
+// Đổi tên học sinh
+router.patch('/students/:id', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
+    const fullName = typeof req.body?.full_name === 'string' ? req.body.full_name.trim() : '';
+    if (!fullName || fullName.length > 100) {
+        return res.status(400).json({ success: false, message: 'Tên học sinh phải có từ 1 đến 100 ký tự.' });
+    }
+
+    try {
+        const { data, error } = await supabaseAdmin
+            .from('students')
+            .update({ full_name: fullName })
+            .eq('id', req.params.id)
+            .select('id, full_name');
+
+        if (error) throw error;
+        if (!data?.length) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy học sinh.' });
+        }
+        res.json({ success: true, student: data[0], message: `Đã đổi tên thành "${data[0].full_name}".` });
+    } catch (err) {
+        console.error('Lỗi đổi tên học sinh:', err);
+        res.status(500).json({ success: false, message: 'Không thể đổi tên học sinh.' });
+    }
+});
+
 // Đánh dấu học sinh chuyển đi (is_active = false, giữ nguyên lịch sử điểm cũ)
 router.patch('/students/:id/deactivate', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
     const { id } = req.params;

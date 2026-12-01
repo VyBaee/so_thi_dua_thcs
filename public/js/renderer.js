@@ -1,4 +1,5 @@
 import { evaluateMember } from './evaluator.js';
+import { rosterStatus } from './config.js';
 
 export function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -11,6 +12,9 @@ export function escapeHtml(str) {
 }
 
 export function renderActiveGroupMatrix(appState) {
+    // Chưa tải được danh sách thật thì không vẽ bảng chấm
+    if (!rosterStatus.ready) return;
+
     const group = appState.groups[appState.activeGroupIndex];
     const criteria = appState.criteria;
     const members = group.members;
@@ -50,14 +54,10 @@ export function renderActiveGroupMatrix(appState) {
             <div class="flex flex-col items-center gap-1">
                 <div class="flex items-center justify-center gap-1 w-full">
                     <span class="text-[10px] text-emerald-300 font-semibold">#${mIdx + 1}</span>
-                    <button type="button" data-action="edit-member" data-member-idx="${mIdx}" class="text-xs sm:text-sm font-bold text-white hover:text-amber-300 transition truncate max-w-[105px] cursor-pointer" title="Bấm để sửa tên học sinh">
+                    <span class="text-xs sm:text-sm font-bold text-white truncate max-w-[105px]" title="${escapeHtml(m.name)}">
                         ${escapeHtml(m.name)}
-                    </button>
+                    </span>
                 </div>
-                ${members.length > 1 ? `
-                <button type="button" data-action="remove-member" data-member-idx="${mIdx}" class="text-[10px] text-slate-400 hover:text-rose-300 opacity-70 sm:opacity-0 sm:group-hover/col:opacity-100 transition cursor-pointer" title="Xóa thành viên này">
-                    [Xóa]
-                </button>` : ''}
             </div>
         </th>
     `).join('');
@@ -90,7 +90,7 @@ export function renderActiveGroupMatrix(appState) {
                     </button>
                 </div>
             </td>
-            <td colspan="${members.length}" class="bg-rose-50/40 px-3 py-1.5 text-[11px] text-rose-700 italic">
+            <td colspan="${Math.max(1, members.length)}" class="bg-rose-50/40 px-3 py-1.5 text-[11px] text-rose-700 italic">
                 Tích vào ô tương ứng với thành viên vi phạm
             </td>
         </tr>
@@ -149,7 +149,7 @@ export function renderActiveGroupMatrix(appState) {
                     </button>
                 </div>
             </td>
-            <td colspan="${members.length}" class="bg-emerald-50/40 px-3 py-1.5 text-[11px] text-emerald-800 italic">
+            <td colspan="${Math.max(1, members.length)}" class="bg-emerald-50/40 px-3 py-1.5 text-[11px] text-emerald-800 italic">
                 Tích vào ô thành tích để cộng điểm hoặc gỡ điểm lỗi
             </td>
         </tr>
@@ -203,7 +203,7 @@ export function renderActiveGroupMatrix(appState) {
                     Nhóm 3: Dòng ghi số (0 - 10)
                 </span>
             </td>
-            <td colspan="${members.length}" class="bg-blue-50/40 px-3 py-1.5 text-[11px] text-navy-800 italic">
+            <td colspan="${Math.max(1, members.length)}" class="bg-blue-50/40 px-3 py-1.5 text-[11px] text-navy-800 italic">
                 Nhập nhiều điểm cách nhau dấu phẩy (VD: 8, 4, 10). Từ 6→10 cộng 1→5; từ 4→0 trừ 1→5; điểm 5 giữ nguyên.
             </td>
         </tr>

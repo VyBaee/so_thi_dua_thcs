@@ -1,0 +1,38 @@
+/* Tùy chỉnh thanh cuộn và hiệu ứng gọn gàng chuẩn học đường */
+body {
+    background-color: #f1f5f9;
+    color: #1e293b;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Ẩn mũi tên mặc định của input number */
+input[type=number]::-webkit-inner-spin-button, 
+input[type=number]::-webkit-outer-spin-button { 
+    -webkit-appearance: none; 
+    margin: 0; 
+}
+input[type=number] {
+    -moz-appearance: textfield;
+}
+
+/* Hiệu ứng checkbox rõ nét cho mobile & desktop */
+.custom-checkbox {
+    width: 1.35rem;
+    height: 1.35rem;
+    cursor: pointer;
+    border-radius: 0.25rem;
+}
+
+/* Cố định cột đề mục bên trái khi vuốt ngang trên điện thoại */
+.sticky-col {
+    position: sticky;
+    left: 0;
+    z-index: 15;
+}
+
+.sticky-header-corner {
+    position: sticky;
+    left: 0;
+    top: 0;
+    z-index: 25;
+}

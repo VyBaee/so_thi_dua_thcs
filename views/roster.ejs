@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <%- include('partials/head') %>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-100">
+    <%- include('partials/header') %>
+
+    <!-- Thanh tiêu đề & Nút Lưu danh sách phân tổ -->
+    <div class="bg-white border-b border-slate-200 px-3 sm:px-6 py-3">
+        <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-base sm:text-lg font-bold text-navy-900">Phân chia danh sách 4 Tổ (Sĩ số linh hoạt)</h2>
+                <p class="text-xs text-slate-500">Kéo và thả thẻ học sinh sang tổ khác hoặc đổi thứ tự, sau đó bấm <strong>Lưu danh sách vào DB</strong>.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="unsavedBadge" class="hidden text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1 rounded-md">
+                    ● Có thay đổi chưa lưu
+                </span>
+                <button type="button" id="btnOpenAddStudent" class="bg-navy-800 hover:bg-navy-900 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer">
+                    + Thêm học sinh chuyển đến
+                </button>
+                <button type="button" id="btnSaveRoster" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Lưu danh sách vào DB</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Khu vực 4 cột tương ứng 4 Tổ (Responsive: 1 cột mobile, 2 cột tablet, 4 cột desktop) -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-5">
+        <div id="rosterBoard" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+            <!-- Render tự động 4 tổ bằng /js/roster.js -->
+            <div class="col-span-full text-center py-12 text-slate-500 text-sm">Đang tải danh sách học sinh từ Supabase...</div>
+        </div>
+    </main>
+
+    <!-- Modal Thêm học sinh mới chuyển đến -->
+    <div id="addStudentModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-slate-200">
+            <h3 class="text-base font-bold text-navy-900 mb-3">Thêm học sinh mới chuyển đến</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Họ và tên học sinh</label>
+                    <input type="text" id="newStudentName" placeholder="VD: Nguyễn Văn An" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-navy-800">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Xếp vào tổ</label>
+                    <select id="newStudentGroup" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-navy-800">
+                        <option value="1">Tổ 1</option>
+                        <option value="2">Tổ 2</option>
+                        <option value="3">Tổ 3</option>
+                        <option value="4">Tổ 4</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+                <button type="button" id="btnCancelAddStudent" class="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Hủy</button>
+                <button type="button" id="btnConfirmAddStudent" class="px-4 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer">Thêm vào tổ</button>
+            </div>
+        </div>
+    </div>
+
+    <%- include('partials/modals') %>
+
+    <!-- Thư viện SortableJS hỗ trợ kéo thả mượt mà cả chuột lẫn cảm ứng điện thoại -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script type="module" src="/js/roster.js"></script>
+</body>
+</html>

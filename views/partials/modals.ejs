@@ -1,0 +1,55 @@
+<!-- Toast Thông báo -->
+<div id="toastBox" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toastContent" class="bg-navy-900 text-white px-4 py-3 rounded-lg shadow-lg border border-slate-700 text-sm font-medium flex items-center gap-2.5">
+        <span id="toastIcon">✅</span>
+        <span id="toastMessage">Đã lưu dữ liệu!</span>
+    </div>
+</div>
+
+<!-- Modal Xác nhận Làm mới bảng Tổ hiện tại -->
+<div id="resetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl border border-slate-200">
+        <h3 class="text-base font-bold text-slate-800 mb-1.5">Làm mới bảng <span id="resetGroupName" class="text-navy-900">Tổ 1</span>?</h3>
+        <p class="text-sm text-slate-600 mb-4">Toàn bộ dấu tích điểm cộng/trừ và ô ghi số của các thành viên trong tổ này sẽ được xóa về trống. Tên học sinh và danh mục vẫn giữ nguyên.</p>
+        <div class="flex justify-end gap-2">
+            <button id="btnCancelReset" class="px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer">Hủy bỏ</button>
+            <button id="btnConfirmReset" class="px-3.5 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition cursor-pointer">Đồng ý làm mới</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Hiển thị JSON Payload chuẩn cho Node.js Backend -->
+<div id="apiPayloadModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[1px] z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="bg-navy-900 text-white px-4 sm:px-5 py-3 flex items-center justify-between">
+            <div>
+                <h2 class="text-sm sm:text-base font-bold flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>Đã lưu & Đóng gói JSON cho Node.js API</span>
+                </h2>
+                <p class="text-[11px] text-slate-300 font-mono mt-0.5">POST /api/evaluations (Content-Type: application/json)</p>
+            </div>
+            <button id="btnClosePayloadTop" class="text-slate-300 hover:text-white p-1.5 rounded-lg hover:bg-navy-800 transition cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="p-4 flex-1 overflow-y-auto bg-slate-900 text-emerald-300 font-mono text-xs">
+            <pre id="jsonPayloadViewer" class="whitespace-pre-wrap break-words"></pre>
+        </div>
+
+        <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-500">Dữ liệu cũng đã được lưu tự động vào LocalStorage.</span>
+            <div class="flex items-center gap-2">
+                <button id="btnCopyPayload" class="px-3.5 py-1.5 bg-navy-800 hover:bg-navy-900 text-white text-xs font-semibold rounded-lg transition cursor-pointer">
+                    Copy JSON
+                </button>
+                <button id="btnClosePayloadBottom" class="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold rounded-lg transition cursor-pointer">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

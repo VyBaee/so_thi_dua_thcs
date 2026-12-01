@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <%- include('partials/head') %>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Thanh công cụ Header -->
+    <%- include('partials/header') %>
+
+    <!-- Thanh thông tin nhanh của Tổ -->
+    <%- include('partials/group-toolbar') %>
+
+    <!-- Bảng ma trận chấm điểm chính -->
+    <%- include('partials/matrix-table') %>
+
+    <!-- Chân trang hướng dẫn -->
+    <%- include('partials/footer') %>
+
+    <!-- Các hộp thoại Modal & Toast -->
+    <%- include('partials/modals') %>
+
+    <!-- Nạp file JS chính dưới dạng ES Module -->
+    <script type="module" src="/js/app.js"></script>
+</body>
+</html>

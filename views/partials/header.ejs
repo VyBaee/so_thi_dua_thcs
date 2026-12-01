@@ -1,0 +1,120 @@
+<header class="bg-navy-900 text-white shadow-sm sticky top-0 z-30 border-b border-navy-800">
+    <!-- Thanh chuyển POV dành riêng cho ADMIN -->
+    <% if (typeof user !== 'undefined' && user && user.realRole === 'admin') { %>
+    <div class="bg-amber-500 text-slate-950 px-3 sm:px-6 py-1.5 text-xs font-semibold border-b border-amber-600">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+                <span class="bg-slate-900 text-amber-400 px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider">Admin POV</span>
+                <span>Đang xem dưới góc nhìn: <strong class="uppercase underline"><%= user.role %></strong></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span>Đổi góc nhìn:</span>
+                <button type="button" data-pov="admin" class="pov-switch-btn px-2 py-0.5 rounded border cursor-pointer <%= user.role === 'admin' ? 'bg-slate-900 text-white border-slate-900' : 'bg-amber-400 hover:bg-amber-300 border-amber-700' %>">Admin</button>
+                <button type="button" data-pov="teacher" class="pov-switch-btn px-2 py-0.5 rounded border cursor-pointer <%= user.role === 'teacher' ? 'bg-slate-900 text-white border-slate-900' : 'bg-amber-400 hover:bg-amber-300 border-amber-700' %>">Teacher</button>
+                <button type="button" data-pov="student" class="pov-switch-btn px-2 py-0.5 rounded border cursor-pointer <%= user.role === 'student' ? 'bg-slate-900 text-white border-slate-900' : 'bg-amber-400 hover:bg-amber-300 border-amber-700' %>">Student</button>
+            </div>
+        </div>
+    </div>
+    <% } %>
+
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Logo & Điều hướng màn hình -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center font-bold text-lg shadow-inner border border-emerald-400/30 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Sổ Chấm Thi Đua - THCS</h1>
+                    <p class="text-[11px] text-slate-300 flex items-center gap-1.5">
+                        <span id="dbStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                        <span id="dbStatusText">Đã kết nối Supabase DB</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Menu chuyển màn hình (Chỉ hiện cho Admin & Teacher) -->
+            <% if (typeof user !== 'undefined' && user && (user.role === 'admin' || user.role === 'teacher')) { %>
+            <nav class="flex items-center bg-navy-800 p-1 rounded-lg border border-slate-700">
+                <a href="/" class="px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition <%= (typeof activePage !== 'undefined' && activePage === 'roster') ? 'text-slate-300 hover:text-white' : 'bg-emerald-600 text-white shadow-xs' %>">
+                    Chấm thi đua
+                </a>
+                <a href="/roster" class="px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition <%= (typeof activePage !== 'undefined' && activePage === 'roster') ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-300 hover:text-white' %>">
+                    Danh sách 4 tổ
+                </a>
+            </nav>
+            <% } %>
+        </div>
+
+        <!-- Cụm công cụ bên phải -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <!-- Chỉ hiển thị bộ điều khiển chấm điểm khi ở trang Chấm thi đua -->
+            <% if (typeof activePage === 'undefined' || activePage === 'index') { %>
+                <div class="flex items-center bg-emerald-700 hover:bg-emerald-600 transition rounded-lg border border-emerald-500 px-2.5 py-1.5">
+                    <select id="groupSelectorDesktop" class="bg-transparent text-white text-xs sm:text-sm font-bold focus:outline-none cursor-pointer">
+                        <option value="0" class="text-slate-900">Tổ 1</option>
+                        <option value="1" class="text-slate-900">Tổ 2</option>
+                        <option value="2" class="text-slate-900">Tổ 3</option>
+                        <option value="3" class="text-slate-900">Tổ 4</option>
+                    </select>
+                </div>
+                <select id="groupSelectorMobile" class="hidden"></select>
+
+                <div class="flex items-center bg-navy-800 rounded-lg border border-slate-600 px-2.5 py-1.5">
+                    <label for="recordDate" class="text-xs text-slate-300 mr-1.5">Ngày:</label>
+                    <input type="date" id="recordDate" class="bg-transparent text-white text-xs sm:text-sm font-medium focus:outline-none">
+                </div>
+
+                <!-- <input type="text" id="recordNote" placeholder="VD: Tuần 12 - Thứ 2" class="bg-navy-800 text-white placeholder-slate-400 text-xs sm:text-sm rounded-lg border border-slate-600 px-2.5 py-1.5 focus:outline-none focus:border-emerald-400 w-32 sm:w-36"> -->
+
+                <button id="btnSaveGroup" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">
+                    Lưu vào DB
+                </button>
+
+                <button id="btnExportCsv" class="bg-navy-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-lg border border-slate-600 transition cursor-pointer">
+                    Xuất Excel
+                </button>
+
+                <button id="btnResetGroup" class="bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-lg border border-slate-600 transition cursor-pointer">
+                    Làm mới
+                </button>
+            <% } %>
+
+            <!-- Thông tin User & Nút Đăng xuất -->
+            <% if (typeof user !== 'undefined' && user) { %>
+            <div class="flex items-center gap-2 pl-2 border-l border-slate-700 ml-auto lg:ml-0">
+                <span class="text-xs text-slate-300 hidden sm:inline"><%= user.fullName %></span>
+                <button type="button" id="btnLogout" class="bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+                    Đăng xuất
+                </button>
+            </div>
+            <% } %>
+        </div>
+    </div>
+</header>
+
+<script>
+    // Xử lý Đăng xuất & Chuyển POV cho Admin dùng chung mọi trang
+    document.getElementById('btnLogout')?.addEventListener('click', async () => {
+        const res = await fetch('/api/auth/logout', { method: 'POST' });
+        const data = await res.json();
+        window.location.href = data.redirectUrl || '/login';
+    });
+
+    document.querySelectorAll('.pov-switch-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const targetRole = btn.dataset.pov;
+            const res = await fetch('/api/auth/switch-pov', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ targetRole })
+            });
+            const data = await res.json();
+            if (data.success) {
+                window.location.href = data.redirectUrl;
+            }
+        });
+    });
+</script>

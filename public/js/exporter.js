@@ -1,92 +1,72 @@
-import { persistState, hasMarks } from './config.js';
+import { persistState, rosterStatus } from './config.js';
+import { apiFetch } from './api.js';
+import { fetchRecords, getSheet, openSheet, sheetSaved, changedElsewhere, setSaving, setDbStatus } from './sheet.js';
+import { toEntry } from './drafts.js';
 import { evaluateMember } from './evaluator.js';
 import { showToast } from './actions.js';
 
 export async function saveCurrentGroupToDB(appState) {
+    const sheet = getSheet();
+    if (!rosterStatus.ready || !sheet) return;
+
     persistState(appState);
     const group = appState.groups[appState.activeGroupIndex];
     const criteria = appState.criteria;
-    const dateVal = document.getElementById('recordDate').value;
-    const noteVal = document.getElementById('recordNote').value.trim();
+    const date = appState.date;
 
-    if (!dateVal) {
-        showToast('Hãy chọn ngày chấm trước khi lưu.', '⚠️');
-        return;
-    }
     if (group.members.length === 0) {
         showToast(`${group.name} chưa có học sinh nào để lưu.`, '⚠️');
         return;
     }
-    if (group.draftDate && group.draftDate !== dateVal && group.members.some(hasMarks)) {
-        const ok = window.confirm(`Dấu chấm của ${group.name} được nhập khi đang chọn ngày ${group.draftDate}, nhưng bạn đang lưu cho ngày ${dateVal}.\n\nVẫn lưu cho ngày ${dateVal}?`);
-        if (!ok) return;
-    }
 
+    // Điểm và xếp loại do server tính lại
     const payload = {
-        date: dateVal,
-        note: noteVal,
+        date,
+        note: appState.note.trim(),
         groupId: group.id,
-        groupName: group.name,
-        savedAt: new Date().toISOString(),
-        members: group.members.map(m => {
-            const ev = evaluateMember(m, criteria);
-            const minusList = criteria.minus
-                .filter(c => m.minusChecked && m.minusChecked[c.id])
-                .map(c => c.label);
-            const plusList = criteria.plus
-                .filter(c => m.plusChecked && m.plusChecked[c.id])
-                .map(c => c.label);
-
-            return {
-                memberId: m.id,
-                memberName: m.name,
-                rank: ev.rank,
-                penaltyScore: ev.finalScore,
-                minusViolations: minusList,
-                plusAchievements: plusList,
-                scoreRawInput: m.scoreNumber ? String(m.scoreNumber).trim() : null,
-                scoresList: ev.parsedScores,
-                scoreNetPenaltyDelta: ev.numberNetDelta
-            };
-        })
+        members: group.members.map(m => ({ memberId: m.id, ...toEntry(m, criteria) }))
     };
 
-    const btn = document.getElementById('btnSaveGroup');
-    const dot = document.getElementById('dbStatusDot');
-    const txt = document.getElementById('dbStatusText');
-    btn.disabled = true;
-    dot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block animate-ping';
-    txt.textContent = 'Đang lưu...';
+    setSaving(true);
+    setDbStatus('bg-amber-400 animate-ping', 'Đang lưu...');
+    let reload = false;
 
     const fail = (message) => {
-        dot.className = 'w-2 h-2 rounded-full bg-rose-400 inline-block';
-        txt.textContent = 'Chưa lưu được';
+        setDbStatus('bg-rose-400', 'Chưa lưu được');
         showToast(`Chưa lưu được: ${message}`, '⚠️');
     };
 
     try {
-        const res = await fetch('/api/evaluations', {
+        // Cảnh báo nếu máy khác đã lưu khác đi so với lúc mở bảng hoặc lúc tạo bản nháp
+        if (changedElsewhere(appState, await fetchRecords(date, group.id))) {
+            const overwrite = window.confirm(
+                `Điểm ngày ${date} của ${group.name} trong DB đã được thay đổi từ nơi khác.\n\nOK: ghi đè bằng bảng đang chấm.\nHủy: không lưu và tải lại.`);
+            if (!overwrite) {
+                reload = true;
+                return;
+            }
+        }
+
+        const { res, data } = await apiFetch('/api/evaluations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
-        const result = await res.json().catch(() => null);
 
         // Chỉ báo thành công khi server xác nhận
-        if (!res.ok || !result?.success) {
-            fail(result?.message || `Máy chủ báo lỗi (mã ${res.status}).`);
+        if (!res.ok || !data?.success) {
+            fail(data?.message || `Máy chủ báo lỗi (mã ${res.status}).`);
             return;
         }
 
-        group.draftDate = dateVal;
-        persistState(appState);
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
-        txt.textContent = `Đã lưu ${group.name} lúc ${new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}`;
-        showToast(result.message, '✅');
+        sheetSaved(appState, data.records);
+        setDbStatus('bg-emerald-400', `Đã lưu ${group.name} lúc ${new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}`);
+        showToast(data.message, '✅');
     } catch (err) {
-        fail('Không kết nối được máy chủ. Bản nháp vẫn còn trên trình duyệt này.');
+        fail(`${err.message || 'Không kết nối được máy chủ.'} Bản nháp vẫn còn trên trình duyệt này.`);
     } finally {
-        btn.disabled = false;
+        setSaving(false);
+        if (reload) openSheet(appState);
     }
 }
 

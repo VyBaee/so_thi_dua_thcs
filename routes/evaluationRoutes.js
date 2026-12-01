@@ -1,65 +1,141 @@
 const express = require('express');
+const path = require('path');
+const { pathToFileURL } = require('url');
 const router = express.Router();
 const { supabaseAdmin } = require('../config/supabase');
 const { requireAuth, requireRoles } = require('../middleware/authMiddleware');
+const { parseEvaluationRequest, parseSheetQuery } = require('../validation/evaluationInput');
 
-// Lưu kết quả chấm thi đua của 1 tổ vào bảng evaluations trên Supabase
-router.post('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
-    const { date, note, groupId, groupName, members } = req.body;
+// Dùng chung công thức tính điểm với trình duyệt (public/js/evaluator.js là ES module)
+const evaluatorModule = import(pathToFileURL(path.join(__dirname, '../public/js/evaluator.js')).href);
 
-    if (!date || !Array.isArray(members)) {
-        return res.status(400).json({ success: false, message: 'Dữ liệu chấm điểm không hợp lệ.' });
+async function fetchGroupStudents(groupId) {
+    const { data, error } = await supabaseAdmin
+        .from('students')
+        .select('id')
+        .eq('group_id', groupId)
+        .eq('is_active', true);
+    if (error) throw error;
+    return data.map(s => s.id);
+}
+
+async function fetchEvaluations(date, studentIds) {
+    if (studentIds.length === 0) return [];
+    const { data, error } = await supabaseAdmin
+        .from('evaluations')
+        .select('student_id, group_id, note, details_json')
+        .eq('eval_date', date)
+        .in('student_id', studentIds);
+    if (error) throw error;
+    return data;
+}
+
+function toRecord(row) {
+    const details = row.details_json || {};
+    return {
+        studentId: row.student_id,
+        groupId: row.group_id,
+        note: row.note || '',
+        minusViolations: details.minusViolations || [],
+        plusAchievements: details.plusAchievements || [],
+        scoreRawInput: details.scoreRawInput || ''
+    };
+}
+
+// Tải điểm đã lưu của các học sinh đang thuộc tổ, theo ngày
+router.get('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
+    const query = parseSheetQuery(req.query);
+    if (query.error) {
+        return res.status(400).json({ success: false, message: query.error });
     }
 
     try {
-        // Chuyển đổi groupId ('group_1' -> 1)
-        const numericGroupId = typeof groupId === 'string' && groupId.startsWith('group_')
-            ? Number(groupId.replace('group_', ''))
-            : Number(groupId);
+        const studentIds = await fetchGroupStudents(query.groupId);
+        const rows = await fetchEvaluations(query.date, studentIds);
+        res.json({ success: true, records: rows.map(toRecord) });
+    } catch (err) {
+        console.error('Lỗi tải evaluations:', err);
+        res.status(500).json({ success: false, message: 'Không tải được điểm đã lưu từ Supabase.' });
+    }
+});
 
-        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Lưu kết quả chấm thi đua của 1 tổ vào bảng evaluations trên Supabase
+router.post('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
+    const input = parseEvaluationRequest(req.body);
+    if (input.error) {
+        return res.status(400).json({ success: false, message: input.error });
+    }
+    const { date, note, groupId, members } = input;
 
-        // Khử trùng theo (eval_date, group_id, student_id) để tránh lỗi 23505 khi upsert
-        const uniqueRows = new Map();
-        for (const m of members) {
-            if (!m || !uuidRegex.test(String(m.memberId || ''))) continue;
+    try {
+        const { evaluateMember } = await evaluatorModule;
 
-            const row = {
+        const groupStudentIds = new Set(await fetchGroupStudents(groupId));
+        if (members.some(m => !groupStudentIds.has(m.studentId))) {
+            return res.status(409).json({
+                success: false,
+                message: 'Danh sách tổ đã thay đổi. Hãy tải lại trang rồi lưu lại.'
+            });
+        }
+
+        // Bản chấm đã có giữ nguyên tổ tại thời điểm chấm, kể cả khi học sinh đã chuyển tổ
+        const existingRows = await fetchEvaluations(date, members.map(m => m.studentId));
+        const existing = new Map(existingRows.map(r => [r.student_id, r]));
+
+        const rows = members.map(m => {
+            // Điểm và xếp loại do server tính, không lấy từ trình duyệt
+            const criteria = {
+                minus: m.minusViolations.map((_, i) => ({ id: i })),
+                plus: m.plusAchievements.map((_, i) => ({ id: i }))
+            };
+            const allChecked = list => Object.fromEntries(list.map(c => [c.id, true]));
+            const result = evaluateMember({
+                minusChecked: allChecked(criteria.minus),
+                plusChecked: allChecked(criteria.plus),
+                scoreNumber: m.scoreRawInput
+            }, criteria);
+
+            const saved = existing.get(m.studentId);
+            const savedGroupId = saved?.group_id ?? groupId;
+
+            return {
                 eval_date: date,
-                note: note || '',
-                group_id: Number.isNaN(numericGroupId) ? null : numericGroupId,
-                student_id: String(m.memberId),
-                rank: m.rank,
-                penalty_score: Number(m.penaltyScore) || 0,
+                // Ghi chú thuộc về bảng của tổ lúc chấm: không ghi đè bằng ghi chú tổ khác
+                note: savedGroupId === groupId ? note : saved.note,
+                group_id: savedGroupId,
+                student_id: m.studentId,
+                rank: result.rank,
+                penalty_score: result.finalScore,
                 details_json: {
                     minusViolations: m.minusViolations,
                     plusAchievements: m.plusAchievements,
-                    scoreRawInput: m.scoreRawInput,
-                    scoresList: m.scoresList,
-                    scoreNetPenaltyDelta: m.scoreNetPenaltyDelta
+                    scoreRawInput: m.scoreRawInput || null,
+                    scoresList: result.parsedScores,
+                    scoreNetPenaltyDelta: result.numberNetDelta
                 }
             };
-            uniqueRows.set(`${row.eval_date}_${row.group_id}_${row.student_id}`, row);
-        }
-
-        const rowsToInsert = Array.from(uniqueRows.values());
-
-        if (rowsToInsert.length === 0) {
-            return res.status(400).json({ success: false, message: 'Không có học sinh hợp lệ để lưu.' });
-        }
+        });
 
         const { error } = await supabaseAdmin
             .from('evaluations')
-            .upsert(rowsToInsert, { onConflict: 'eval_date,group_id,student_id' });
+            .upsert(rows, { onConflict: 'eval_date,student_id' });
 
-        if (error) throw error;
+        if (error) {
+            // 42P10: chưa có khóa duy nhất (eval_date, student_id)
+            if (error.code === '42P10') {
+                return res.status(500).json({
+                    success: false,
+                    message: 'Database chưa được cập nhật. Hãy chạy file supabase/01_unique_eval_per_day.sql.'
+                });
+            }
+            throw error;
+        }
 
         res.json({
             success: true,
-            message: `Đã lưu kết quả ${groupName} (${rowsToInsert.length} HS) vào Supabase!`
+            message: `Đã lưu kết quả Tổ ${groupId} (${rows.length} HS) vào Supabase!`,
+            records: rows.map(toRecord)
         });
-
-        
     } catch (err) {
         console.error('Lỗi lưu evaluations:', err);
         res.status(500).json({ success: false, message: 'Lỗi khi lưu kết quả thi đua lên Supabase.' });

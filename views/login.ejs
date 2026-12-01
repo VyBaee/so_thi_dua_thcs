@@ -35,6 +35,12 @@
     </div>
 
     <script>
+        if (new URLSearchParams(window.location.search).has('expired')) {
+            const box = document.getElementById('loginError');
+            box.textContent = 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại, bản nháp chấm điểm vẫn được giữ.';
+            box.classList.remove('hidden');
+        }
+
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const btn = document.getElementById('btnSubmitLogin');

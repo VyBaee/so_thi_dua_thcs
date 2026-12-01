@@ -44,6 +44,10 @@ router.post('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res)
 
         const rowsToInsert = Array.from(uniqueRows.values());
 
+        if (rowsToInsert.length === 0) {
+            return res.status(400).json({ success: false, message: 'Không có học sinh hợp lệ để lưu.' });
+        }
+
         const { error } = await supabaseAdmin
             .from('evaluations')
             .upsert(rowsToInsert, { onConflict: 'eval_date,group_id,student_id' });

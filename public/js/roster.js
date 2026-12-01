@@ -1,4 +1,4 @@
-import { showToast } from './actions.js';
+import { showToast, openTextPromptModal } from './actions.js';
 import { escapeHtml } from './renderer.js';
 
 let rosterGroups = [];
@@ -47,11 +47,16 @@ function renderRosterBoard() {
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="text-slate-400 text-xs font-mono shrink-0">⋮⋮</span>
                             <span class="student-order text-xs font-bold text-navy-800 shrink-0">${idx + 1}.</span>
-                            <span class="text-xs sm:text-sm font-medium text-slate-800 truncate">${escapeHtml(st.full_name)}</span>
+                            <span class="student-name text-xs sm:text-sm font-medium text-slate-800 truncate">${escapeHtml(st.full_name)}</span>
                         </div>
+                        <div class="flex items-center shrink-0">
+                        <button type="button" data-rename-id="${st.id}" class="text-[11px] text-slate-400 hover:text-navy-800 px-1.5 py-0.5 rounded transition cursor-pointer" title="Đổi tên học sinh">
+                            Sửa tên
+                        </button>
                         <button type="button" data-deactivate-id="${st.id}" data-student-name="${escapeHtml(st.full_name)}" class="text-[11px] text-slate-400 hover:text-rose-600 px-1.5 py-0.5 rounded transition shrink-0 cursor-pointer" title="Đánh dấu học sinh chuyển đi">
                             Chuyển đi
                         </button>
+                        </div>
                     </div>
                 `).join('')}
             </div>
@@ -69,6 +74,34 @@ function renderRosterBoard() {
                 markUnsaved(true);
             }
         });
+    });
+}
+
+// Cập nhật tên tại chỗ, không vẽ lại bảng để giữ thao tác kéo thả chưa lưu
+function renameStudent(id, card) {
+    const student = rosterGroups.flatMap(g => g.students).find(s => String(s.id) === id);
+    if (!student) return;
+
+    openTextPromptModal('Đổi tên học sinh', student.full_name, async (newName) => {
+        try {
+            const res = await fetch(`/api/roster/students/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ full_name: newName })
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data?.success) {
+                showToast(data?.message || 'Không thể đổi tên học sinh.', '⚠️');
+                return;
+            }
+            student.full_name = data.student.full_name;
+            card.querySelector('.student-name').textContent = student.full_name;
+            const leaveBtn = card.querySelector('button[data-deactivate-id]');
+            if (leaveBtn) leaveBtn.dataset.studentName = student.full_name;
+            showToast(data.message, '✅');
+        } catch (err) {
+            showToast('Không thể kết nối server để đổi tên.', '⚠️');
+        }
     });
 }
 
@@ -163,8 +196,14 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Đánh dấu học sinh chuyển đi
+    // Đổi tên & đánh dấu học sinh chuyển đi
     document.getElementById('rosterBoard').addEventListener('click', async (e) => {
+        const renameBtn = e.target.closest('button[data-rename-id]');
+        if (renameBtn) {
+            renameStudent(renameBtn.dataset.renameId, renameBtn.closest('.student-card'));
+            return;
+        }
+
         const btn = e.target.closest('button[data-deactivate-id]');
         if (!btn) return;
 

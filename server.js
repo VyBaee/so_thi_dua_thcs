@@ -30,7 +30,7 @@ app.get('/login', (req, res) => {
 
 // Màn hình 1: Sổ chấm thi đua (Admin & Teacher)
 app.get('/', requireAuth, requireRoles('admin', 'teacher'), (req, res) => {
-    res.render('index');
+    res.render('index', { activePage: 'index' });
 });
 
 // Màn hình 2: Danh sách 4 tổ & Kéo thả sắp xếp học sinh (Admin & Teacher)
@@ -74,6 +74,7 @@ app.get('/student', requireAuth, requireRoles('admin', 'student'), async (req, r
         }
 
         res.render('student-dashboard', {
+            activePage: 'student',
             studentInfo,
             evalHistory,
             allStudentsForAdmin

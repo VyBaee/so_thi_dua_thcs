@@ -1,6 +1,6 @@
-import { persistState } from './config.js';
+import { persistState, todayInVietnam, markDraftDate } from './config.js';
 import { renderActiveGroupMatrix, escapeHtml } from './renderer.js';
-import { saveCurrentGroupToDB, exportCurrentGroupCSV, copyPayloadText } from './exporter.js';
+import { saveCurrentGroupToDB, exportCurrentGroupCSV } from './exporter.js';
 
 let toastTimer = null;
 
@@ -19,7 +19,7 @@ export function showToast(msg, icon = '✅') {
     }, 2800);
 }
 
-function openTextPromptModal(title, initialValue, onConfirm, placeholder = '') {
+export function openTextPromptModal(title, initialValue, onConfirm, placeholder = '') {
     const existing = document.getElementById('customPromptModal');
     if (existing) existing.remove();
 
@@ -64,7 +64,7 @@ export function bindGlobalActions(appState) {
     const matrixTable = document.getElementById('matrixTable');
 
     // Khởi tạo giá trị ban đầu cho thanh điều khiển
-    dateInput.value = appState.date || new Date().toISOString().split('T')[0];
+    dateInput.value = appState.date || todayInVietnam();
     noteInput.value = appState.note || '';
     selDesktop.value = String(appState.activeGroupIndex || 0);
     selMobile.value = String(appState.activeGroupIndex || 0);
@@ -105,24 +105,6 @@ export function bindGlobalActions(appState) {
         modal.classList.add('flex');
     });
 
-    // Nút thêm thành viên
-    document.getElementById('btnAddMember').addEventListener('click', () => {
-        const group = appState.groups[appState.activeGroupIndex];
-        const nextNum = group.members.length + 1;
-        openTextPromptModal('Thêm thành viên mới vào ' + group.name, `Học sinh ${nextNum}`, (newName) => {
-            group.members.push({
-                id: `${group.id}_m_${Date.now()}`,
-                name: newName,
-                minusChecked: {},
-                plusChecked: {},
-                scoreNumber: ''
-            });
-            persistState(appState);
-            renderActiveGroupMatrix(appState);
-            showToast(`Đã thêm "${newName}" vào ${group.name}!`, '👤');
-        });
-    });
-
     // Sự kiện Modal Làm mới bảng
     const closeResetModal = () => {
         const modal = document.getElementById('resetModal');
@@ -137,21 +119,12 @@ export function bindGlobalActions(appState) {
             m.plusChecked = {};
             m.scoreNumber = '';
         });
+        delete group.draftDate;
         closeResetModal();
         persistState(appState);
         renderActiveGroupMatrix(appState);
         showToast(`Đã làm mới bảng chấm của ${group.name}!`, '🔄');
     });
-
-    // Sự kiện Modal JSON Payload
-    const closePayloadModal = () => {
-        const modal = document.getElementById('apiPayloadModal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-    };
-    document.getElementById('btnClosePayloadTop').addEventListener('click', closePayloadModal);
-    document.getElementById('btnClosePayloadBottom').addEventListener('click', closePayloadModal);
-    document.getElementById('btnCopyPayload').addEventListener('click', copyPayloadText);
 
     // Event Delegation cho toàn bộ thao tác bên trong Bảng Ma Trận
     matrixTable.addEventListener('change', (e) => {
@@ -171,6 +144,7 @@ export function bindGlobalActions(appState) {
                 if (!member.plusChecked) member.plusChecked = {};
                 member.plusChecked[criterionId] = target.checked;
             }
+            markDraftDate(appState, group);
             persistState(appState);
             renderActiveGroupMatrix(appState);
         }
@@ -187,6 +161,7 @@ export function bindGlobalActions(appState) {
             // Giữ vị trí con trỏ khi re-render ô input
             const cursorPos = target.selectionStart;
             member.scoreNumber = target.value;
+            markDraftDate(appState, group);
             persistState(appState);
             renderActiveGroupMatrix(appState);
 
@@ -205,22 +180,7 @@ export function bindGlobalActions(appState) {
         const action = btn.dataset.action;
         const group = appState.groups[appState.activeGroupIndex];
 
-        if (action === 'edit-member') {
-            const mIdx = parseInt(btn.dataset.memberIdx, 10);
-            const member = group.members[mIdx];
-            openTextPromptModal('Đổi tên thành viên', member.name, (newName) => {
-                member.name = newName;
-                persistState(appState);
-                renderActiveGroupMatrix(appState);
-            });
-        } else if (action === 'remove-member') {
-            const mIdx = parseInt(btn.dataset.memberIdx, 10);
-            if (group.members.length <= 1) return;
-            const removed = group.members.splice(mIdx, 1)[0];
-            persistState(appState);
-            renderActiveGroupMatrix(appState);
-            showToast(`Đã xóa "${removed.name}" khỏi ${group.name}.`, '🗑️');
-        } else if (action === 'add-criterion') {
+        if (action === 'add-criterion') {
             const type = btn.dataset.type;
             const title = type === 'minus' ? 'Thêm đề mục Điểm trừ' : 'Thêm đề mục Điểm cộng';
             const placeholder = type === 'minus' ? 'VD: Không làm trực nhật' : 'VD: Xung phong chữa bài';

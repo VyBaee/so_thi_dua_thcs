@@ -1,3 +1,10 @@
+// Hiện chỉ nhận điểm nguyên: trả về các điểm lẻ (VD: 8.5) trong chuỗi nhập
+export function findDecimalScores(rawInput) {
+    return String(rawInput || '').split(',')
+        .map(token => token.trim())
+        .filter(token => Number.isFinite(Number(token)) && token !== '' && !Number.isInteger(Number(token)));
+}
+
 // Tách chuỗi điểm cách nhau bởi dấu phẩy (0-10)
 export function parseCommaScores(rawInput) {
     if (!rawInput || String(rawInput).trim() === '') {
@@ -12,7 +19,7 @@ export function parseCommaScores(rawInput) {
         const cleaned = token.trim();
         if (cleaned === '') return;
         const n = Number(cleaned);
-        if (!isNaN(n) && n >= 0 && n <= 10) {
+        if (Number.isInteger(n) && n >= 0 && n <= 10) {
             parsedScores.push(n);
             if (n <= 4) {
                 netDelta += (5 - n);

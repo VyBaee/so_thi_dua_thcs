@@ -1,4 +1,4 @@
-import { evaluateMember } from './evaluator.js';
+import { evaluateMember, findDecimalScores } from './evaluator.js';
 import { rosterStatus } from './config.js';
 
 export function escapeHtml(str) {
@@ -204,7 +204,7 @@ export function renderActiveGroupMatrix(appState) {
                 </span>
             </td>
             <td colspan="${Math.max(1, members.length)}" class="bg-blue-50/40 px-3 py-1.5 text-[11px] text-navy-800 italic">
-                Nhập nhiều điểm cách nhau dấu phẩy (VD: 8, 4, 10). Từ 6→10 cộng 1→5; từ 4→0 trừ 1→5; điểm 5 giữ nguyên.
+                Nhập điểm nguyên, nhiều điểm cách nhau dấu phẩy (VD: 8, 4, 10). Từ 6→10 cộng 1→5; từ 4→0 trừ 1→5; điểm 5 giữ nguyên.
             </td>
         </tr>
     `;
@@ -228,6 +228,12 @@ export function renderActiveGroupMatrix(appState) {
                 inputBorder = 'border-blue-400 bg-blue-50/60 text-navy-900 font-semibold';
                 hintHtml = `<span class="text-[10px] font-medium text-navy-800">Hòa 0đ (${ev.parsedScores.length} điểm)</span>`;
             }
+        }
+
+        const decimals = findDecimalScores(rawStr);
+        if (decimals.length) {
+            inputBorder = 'border-red-600 bg-red-50 text-red-900 font-semibold';
+            hintHtml = `<span class="text-[10px] font-bold text-red-700">Lỗi: điểm lẻ ${escapeHtml(decimals.join('; '))}. Chỉ nhập điểm nguyên</span>`;
         }
 
         return `

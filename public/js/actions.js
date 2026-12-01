@@ -1,6 +1,7 @@
-import { persistState, todayInVietnam, markDraftDate } from './config.js';
+import { persistState } from './config.js';
 import { renderActiveGroupMatrix, escapeHtml } from './renderer.js';
 import { saveCurrentGroupToDB, exportCurrentGroupCSV } from './exporter.js';
+import { openSheet, sheetEdited } from './sheet.js';
 
 let toastTimer = null;
 
@@ -64,20 +65,19 @@ export function bindGlobalActions(appState) {
     const matrixTable = document.getElementById('matrixTable');
 
     // Khởi tạo giá trị ban đầu cho thanh điều khiển
-    dateInput.value = appState.date || todayInVietnam();
-    noteInput.value = appState.note || '';
-    selDesktop.value = String(appState.activeGroupIndex || 0);
-    selMobile.value = String(appState.activeGroupIndex || 0);
+    dateInput.value = appState.date;
+    selDesktop.value = String(appState.activeGroupIndex);
+    selMobile.value = String(appState.activeGroupIndex);
 
     // Đổi ngày & ghi chú
     dateInput.addEventListener('change', (e) => {
         appState.date = e.target.value;
-        persistState(appState);
+        if (appState.rosterLoaded) openSheet(appState);
     });
 
     noteInput.addEventListener('input', (e) => {
         appState.note = e.target.value;
-        persistState(appState);
+        sheetEdited(appState);
     });
 
     // Chuyển đổi Tổ qua Dropdown (Desktop & Mobile)
@@ -88,7 +88,7 @@ export function bindGlobalActions(appState) {
         selDesktop.value = String(idx);
         selMobile.value = String(idx);
         persistState(appState);
-        renderActiveGroupMatrix(appState);
+        if (appState.rosterLoaded) openSheet(appState);
     };
 
     selDesktop.addEventListener('change', (e) => handleSwitchGroup(e.target.value));
@@ -119,9 +119,8 @@ export function bindGlobalActions(appState) {
             m.plusChecked = {};
             m.scoreNumber = '';
         });
-        delete group.draftDate;
         closeResetModal();
-        persistState(appState);
+        sheetEdited(appState);
         renderActiveGroupMatrix(appState);
         showToast(`Đã làm mới bảng chấm của ${group.name}!`, '🔄');
     });
@@ -144,8 +143,7 @@ export function bindGlobalActions(appState) {
                 if (!member.plusChecked) member.plusChecked = {};
                 member.plusChecked[criterionId] = target.checked;
             }
-            markDraftDate(appState, group);
-            persistState(appState);
+            sheetEdited(appState);
             renderActiveGroupMatrix(appState);
         }
     });
@@ -161,8 +159,7 @@ export function bindGlobalActions(appState) {
             // Giữ vị trí con trỏ khi re-render ô input
             const cursorPos = target.selectionStart;
             member.scoreNumber = target.value;
-            markDraftDate(appState, group);
-            persistState(appState);
+            sheetEdited(appState);
             renderActiveGroupMatrix(appState);
 
             const newInputs = matrixTable.querySelectorAll('input[data-action="update-number"]');
@@ -198,6 +195,7 @@ export function bindGlobalActions(appState) {
             openTextPromptModal('Sửa tên đề mục', list[cIdx].label, (newLabel) => {
                 list[cIdx].label = newLabel;
                 persistState(appState);
+                sheetEdited(appState);
                 renderActiveGroupMatrix(appState);
             });
         } else if (action === 'remove-criterion') {
@@ -207,6 +205,7 @@ export function bindGlobalActions(appState) {
             if (list.length <= 1) return;
             list.splice(cIdx, 1);
             persistState(appState);
+            sheetEdited(appState);
             renderActiveGroupMatrix(appState);
         } else if (action === 'edit-number-label') {
             openTextPromptModal('Sửa tên dòng ghi số', appState.criteria.numberLabel, (newLabel) => {

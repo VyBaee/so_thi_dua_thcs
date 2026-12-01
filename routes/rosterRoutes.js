@@ -53,13 +53,6 @@ router.post('/save', requireAuth, requireRoles('admin', 'teacher'), async (req, 
                 .eq('id', item.id);
 
             if (error) throw error;
-
-            const { error: evalError } = await supabaseAdmin
-                .from('evaluations')
-                .update({ group_id: item.group_id })
-                .eq('student_id', item.id);
-
-            if (evalError) throw evalError;
         }
 
         res.json({ success: true, message: 'Đã lưu danh sách phân tổ mới vào Supabase!' });

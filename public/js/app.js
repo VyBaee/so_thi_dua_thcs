@@ -1,20 +1,11 @@
-import { loadState, syncRosterFromServer, rosterStatus } from './config.js';
-import { renderActiveGroupMatrix, escapeHtml } from './renderer.js';
+import { loadState, syncRosterFromServer } from './config.js';
+import { escapeHtml } from './renderer.js';
 import { bindGlobalActions } from './actions.js';
+import { openSheet, setDbStatus, showTableMessage } from './sheet.js';
 
 export let appState = loadState();
 
-function setDbStatus(color, text) {
-    document.getElementById('dbStatusDot').className = `w-2 h-2 rounded-full ${color} inline-block`;
-    document.getElementById('dbStatusText').textContent = text;
-}
-
-function showTableMessage(html) {
-    document.getElementById('matrixTable').innerHTML =
-        `<tbody><tr><td class="px-4 py-10 text-center text-sm text-slate-600">${html}</td></tr></tbody>`;
-}
-
-// Tải danh sách thật; chỉ mở khóa bảng và các nút khi thành công
+// Tải danh sách thật, sau đó mở bảng chấm của tổ và ngày đang chọn
 async function loadRoster() {
     showTableMessage('Đang tải danh sách học sinh...');
     setDbStatus('bg-amber-400', 'Đang tải danh sách...');
@@ -32,12 +23,8 @@ async function loadRoster() {
         return;
     }
 
-    rosterStatus.ready = true;
-    ['btnSaveGroup', 'btnExportCsv', 'btnResetGroup'].forEach(id => {
-        document.getElementById(id).disabled = false;
-    });
-    setDbStatus('bg-emerald-400', 'Đã tải danh sách từ Supabase');
-    renderActiveGroupMatrix(appState);
+    appState.rosterLoaded = true;
+    await openSheet(appState);
 }
 
 window.addEventListener('DOMContentLoaded', () => {

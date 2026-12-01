@@ -1,5 +1,6 @@
 import { showToast, openTextPromptModal } from './actions.js';
 import { escapeHtml } from './renderer.js';
+import { apiFetch } from './api.js';
 
 let rosterGroups = [];
 let hasUnsavedChanges = false;
@@ -16,9 +17,8 @@ function markUnsaved(flag = true) {
 
 async function fetchRoster() {
     try {
-        const res = await fetch('/api/roster');
-        const data = await res.json();
-        if (!data.success) throw new Error(data.message);
+        const { data } = await apiFetch('/api/roster');
+        if (!data?.success) throw new Error(data?.message || 'Máy chủ không phản hồi đúng.');
         rosterGroups = data.groups;
         renderRosterBoard();
     } catch (err) {
@@ -84,12 +84,11 @@ function renameStudent(id, card) {
 
     openTextPromptModal('Đổi tên học sinh', student.full_name, async (newName) => {
         try {
-            const res = await fetch(`/api/roster/students/${id}`, {
+            const { res, data } = await apiFetch(`/api/roster/students/${id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ full_name: newName })
             });
-            const data = await res.json().catch(() => null);
             if (!res.ok || !data?.success) {
                 showToast(data?.message || 'Không thể đổi tên học sinh.', '⚠️');
                 return;
@@ -137,12 +136,11 @@ async function saveRosterToSupabase() {
     btn.disabled = true;
 
     try {
-        const res = await fetch('/api/roster/save', {
+        const { data } = await apiFetch('/api/roster/save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ updates })
         });
-        const data = await res.json();
         if (data.success) {
             markUnsaved(false);
             showToast(data.message, '✅');
@@ -180,12 +178,11 @@ window.addEventListener('DOMContentLoaded', () => {
         const groupId = document.getElementById('newStudentGroup').value;
         if (!fullName) return;
 
-        const res = await fetch('/api/roster/students', {
+        const { data } = await apiFetch('/api/roster/students', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ full_name: fullName, group_id: groupId })
         });
-        const data = await res.json();
         if (data.success) {
             addModal.classList.add('hidden');
             addModal.classList.remove('flex');
@@ -209,8 +206,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         const id = btn.dataset.deactivateId;
         const name = btn.dataset.studentName;
-        const res = await fetch(`/api/roster/students/${id}/deactivate`, { method: 'PATCH' });
-        const data = await res.json();
+        const { data } = await apiFetch(`/api/roster/students/${id}/deactivate`, { method: 'PATCH' });
         if (data.success) {
             showToast(`Đã chuyển "${name}" sang trạng thái chuyển đi.`, '📤');
             await fetchRoster();

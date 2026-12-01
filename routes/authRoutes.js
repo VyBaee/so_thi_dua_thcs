@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
-const { supabase, supabaseAdmin } = require('../config/supabase');
+const { supabaseAdmin, createAuthClient } = require('../config/supabase');
+const { cookieOptions, setSessionCookies, clearSessionCookies } = require('../config/session');
 const { requireAuth } = require('../middleware/authMiddleware');
 
 // Đăng nhập bằng Email & Password qua Supabase Auth
@@ -8,7 +9,7 @@ router.post('/login', async (req, res) => {
     const { email, password } = req.body;
 
     try {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
         if (error || !data?.session) {
             return res.status(401).json({ success: false, message: 'Sai email hoặc mật khẩu.' });
         }
@@ -26,12 +27,7 @@ router.post('/login', async (req, res) => {
             });
         }
 
-        res.cookie('sb_access_token', data.session.access_token, {
-            httpOnly: true,
-            sameSite: 'lax',
-            path: '/',
-            maxAge: 7 * 24 * 60 * 60 * 1000 // 7 ngày
-        });
+        setSessionCookies(res, data.session);
         res.clearCookie('admin_pov_role', { path: '/' });
         res.clearCookie('admin_pov_student_id', { path: '/' });
 
@@ -44,9 +40,9 @@ router.post('/login', async (req, res) => {
 
 // Đăng xuất
 router.post('/logout', (req, res) => {
-    res.clearCookie('sb_access_token');
-    res.clearCookie('admin_pov_role');
-    res.clearCookie('admin_pov_student_id');
+    clearSessionCookies(res);
+    res.clearCookie('admin_pov_role', { path: '/' });
+    res.clearCookie('admin_pov_student_id', { path: '/' });
     res.json({ success: true, redirectUrl: '/login' });
 });
 
@@ -61,7 +57,7 @@ router.post('/switch-pov', requireAuth, async (req, res) => {
         return res.status(400).json({ success: false, message: 'Role không hợp lệ.' });
     }
 
-    res.cookie('admin_pov_role', targetRole, { httpOnly: true });
+    res.cookie('admin_pov_role', targetRole, cookieOptions());
 
     let studentIdToUse = sampleStudentId || null;
     // Nếu chọn POV student mà chưa chỉ định học sinh cụ thể, lấy học sinh đầu tiên đang active để xem thử
@@ -78,7 +74,7 @@ router.post('/switch-pov', requireAuth, async (req, res) => {
     }
 
     if (studentIdToUse) {
-        res.cookie('admin_pov_student_id', studentIdToUse, { httpOnly: true });
+        res.cookie('admin_pov_student_id', studentIdToUse, cookieOptions());
     } else {
         res.clearCookie('admin_pov_student_id');
     }

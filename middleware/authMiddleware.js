@@ -1,30 +1,73 @@
-const { supabaseAdmin } = require('../config/supabase');
+const { supabaseAdmin, createAuthClient } = require('../config/supabase');
+const { setSessionCookies, clearSessionCookies } = require('../config/session');
+
+// Các request song song dùng chung một lần làm mới, vì refresh token chỉ nên dùng một lần
+const pendingRefreshes = new Map();
+
+function refreshSession(refreshToken) {
+    let pending = pendingRefreshes.get(refreshToken);
+    if (!pending) {
+        pending = createAuthClient().auth.refreshSession({ refresh_token: refreshToken });
+        pendingRefreshes.set(refreshToken, pending);
+        const forget = () => setTimeout(() => pendingRefreshes.delete(refreshToken), 10000).unref();
+        pending.then(forget, () => pendingRefreshes.delete(refreshToken));
+    }
+    return pending;
+}
+
+// Lỗi mạng hoặc máy chủ xác thực: không được coi là hết phiên
+function isTemporaryAuthError(error) {
+    return !error.status || error.status >= 500 || error.status === 429;
+}
+
+// Trả về user từ access token; nếu hết hạn thì làm mới bằng refresh token
+async function resolveAuthUser(req, res) {
+    const accessToken = req.cookies?.sb_access_token;
+    const refreshToken = req.cookies?.sb_refresh_token;
+
+    if (accessToken) {
+        const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
+        if (!error && data?.user) return data.user;
+        if (error && isTemporaryAuthError(error)) throw error;
+    }
+
+    if (refreshToken) {
+        const { data, error } = await refreshSession(refreshToken);
+        if (!error && data?.session && data.user) {
+            setSessionCookies(res, data.session);
+            return data.user;
+        }
+        if (error && isTemporaryAuthError(error)) throw error;
+    }
+
+    clearSessionCookies(res);
+    return null;
+}
+
 
 async function attachUser(req, res, next) {
-    const token = req.cookies?.sb_access_token;
     const povRole = req.cookies?.admin_pov_role; // 'admin' | 'teacher' | 'student'
     const povStudentId = req.cookies?.admin_pov_student_id;
 
-    if (!token) {
-        req.user = null;
-        res.locals.user = null;
+    req.user = null;
+    res.locals.user = null;
+
+    if (!req.cookies?.sb_access_token && !req.cookies?.sb_refresh_token) {
         return next();
     }
 
     try {
-        const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
-        if (authError || !authData?.user) {
-            res.clearCookie('sb_access_token');
-            req.user = null;
-            res.locals.user = null;
-            return next();
-        }
+        const authUser = await resolveAuthUser(req, res);
+        if (!authUser) return next();
 
-        const { data: profile } = await supabaseAdmin
+        const { data: profile, error: profileError } = await supabaseAdmin
             .from('profiles')
             .select('*')
-            .eq('id', authData.user.id)
+            .eq('id', authUser.id)
             .single();
+
+        // PGRST116: không có dòng nào, tức tài khoản chưa có hồ sơ
+        if (profileError && profileError.code !== 'PGRST116') throw profileError;
 
         if (!profile) {
             req.user = null;
@@ -57,6 +100,7 @@ async function attachUser(req, res, next) {
         next();
     } catch (err) {
         console.error('Lỗi xác thực middleware:', err);
+        req.authUnavailable = true;
         req.user = null;
         res.locals.user = null;
         next();
@@ -64,6 +108,12 @@ async function attachUser(req, res, next) {
 }
 
 function requireAuth(req, res, next) {
+    if (req.authUnavailable) {
+        const message = 'Tạm thời không kiểm tra được phiên đăng nhập. Vui lòng thử lại.';
+        return req.originalUrl.startsWith('/api/')
+            ? res.status(503).json({ success: false, message })
+            : res.status(503).send(message);
+    }
     if (!req.user) {
         if (req.originalUrl.startsWith('/api/')) {
             return res.status(401).json({ success: false, message: 'Vui lòng đăng nhập để tiếp tục.' });

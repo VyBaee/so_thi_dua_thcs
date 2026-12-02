@@ -1,32 +1,74 @@
 // Hiện chỉ nhận điểm nguyên: trả về các điểm lẻ (VD: 8.5) trong chuỗi nhập
-export function findDecimalScores(rawInput) {
-    return String(rawInput || '').split(',')
-        .map(token => token.trim())
-        .filter(token => Number.isFinite(Number(token)) && token !== '' && !Number.isInteger(Number(token)));
+// export function findDecimalScores(rawInput) {
+//     return String(rawInput || '').split(',')
+//         .map(token => token.trim())
+//         .filter(token => Number.isFinite(Number(token)) && token !== '' && !Number.isInteger(Number(token)));
+// }
+
+// Tách chuỗi điểm cách nhau bởi dấu phẩy (0-10)
+// export function parseCommaScores(rawInput) {
+//     if (!rawInput || String(rawInput).trim() === '') {
+//         return { parsedScores: [], netDelta: 0, hasPenaltyScore: false };
+//     }
+
+//     const parsedScores = [];
+//     let netDelta = 0;
+//     let hasPenaltyScore = false;
+
+//     String(rawInput).split(',').forEach(token => {
+//         const cleaned = token.trim();
+//         if (cleaned === '') return;
+//         const n = Number(cleaned);
+//         if (Number.isInteger(n) && n >= 0 && n <= 10) {
+//             parsedScores.push(n);
+//             if (n <= 4) {
+//                 netDelta += (5 - n);
+//                 hasPenaltyScore = true;
+//             } else if (n >= 6) {
+//                 netDelta -= (n - 5);
+//             }
+//         }
+//     });
+
+//     return { parsedScores, netDelta, hasPenaltyScore };
+// }
+
+const VALID_SCORE = /^(10|0?\d)$/; // số nguyên 0-10
+
+function splitTokens(rawInput) {
+    return String(rawInput ?? '').split(',').map(token => token.trim()).filter(token => token !== '');
+}
+
+function invalidReason(token) {
+    if (/^-?\d+\.\d+$/.test(token)) return 'điểm lẻ';
+    if (/^-?\d+$/.test(token)) return 'ngoài thang 0-10';
+    if (/^[\d\s]+$/.test(token)) return 'thiếu dấu phẩy';
+    return 'không phải điểm';
+}
+
+// Những phần nhập sai, kèm lý do
+export function findInvalidScores(rawInput) {
+    return splitTokens(rawInput)
+        .filter(token => !VALID_SCORE.test(token))
+        .map(token => ({ token, reason: invalidReason(token) }));
+}
+
+export function describeInvalidScores(invalid) {
+    return invalid.map(i => `"${i.token}" (${i.reason})`).join(', ');
 }
 
 // Tách chuỗi điểm cách nhau bởi dấu phẩy (0-10)
 export function parseCommaScores(rawInput) {
-    if (!rawInput || String(rawInput).trim() === '') {
-        return { parsedScores: [], netDelta: 0, hasPenaltyScore: false };
-    }
-
-    const parsedScores = [];
+    const parsedScores = splitTokens(rawInput).filter(token => VALID_SCORE.test(token)).map(Number);
     let netDelta = 0;
     let hasPenaltyScore = false;
 
-    String(rawInput).split(',').forEach(token => {
-        const cleaned = token.trim();
-        if (cleaned === '') return;
-        const n = Number(cleaned);
-        if (Number.isInteger(n) && n >= 0 && n <= 10) {
-            parsedScores.push(n);
-            if (n <= 4) {
-                netDelta += (5 - n);
-                hasPenaltyScore = true;
-            } else if (n >= 6) {
-                netDelta -= (n - 5);
-            }
+    parsedScores.forEach(n => {
+        if (n <= 4) {
+            netDelta += (5 - n);
+            hasPenaltyScore = true;
+        } else if (n >= 6) {
+            netDelta -= (n - 5);
         }
     });
 

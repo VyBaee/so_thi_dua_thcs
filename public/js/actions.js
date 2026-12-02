@@ -1,5 +1,5 @@
 import { persistState } from './config.js';
-import { renderActiveGroupMatrix, escapeHtml } from './renderer.js';
+import { renderActiveGroupMatrix, updateMemberColumn, escapeHtml } from './renderer.js';
 import { saveCurrentGroupToDB, exportCurrentGroupCSV } from './exporter.js';
 import { openSheet, sheetEdited } from './sheet.js';
 
@@ -61,13 +61,13 @@ export function bindGlobalActions(appState) {
     const dateInput = document.getElementById('recordDate');
     const noteInput = document.getElementById('recordNote');
     const selDesktop = document.getElementById('groupSelectorDesktop');
-    const selMobile = document.getElementById('groupSelectorMobile');
+    // const selMobile = document.getElementById('groupSelectorMobile');
     const matrixTable = document.getElementById('matrixTable');
 
     // Khởi tạo giá trị ban đầu cho thanh điều khiển
     dateInput.value = appState.date;
     selDesktop.value = String(appState.activeGroupIndex);
-    selMobile.value = String(appState.activeGroupIndex);
+    // selMobile.value = String(appState.activeGroupIndex);
 
     // Đổi ngày & ghi chú
     dateInput.addEventListener('change', (e) => {
@@ -80,19 +80,19 @@ export function bindGlobalActions(appState) {
         sheetEdited(appState);
     });
 
-    // Chuyển đổi Tổ qua Dropdown (Desktop & Mobile)
+    // Chuyển đổi Tổ qua Dropdown
     const handleSwitchGroup = (indexStr) => {
         const idx = parseInt(indexStr, 10);
         if (isNaN(idx) || idx < 0 || idx > 3) return;
         appState.activeGroupIndex = idx;
         selDesktop.value = String(idx);
-        selMobile.value = String(idx);
+        // selMobile.value = String(idx);
         persistState(appState);
         if (appState.rosterLoaded) openSheet(appState);
     };
 
     selDesktop.addEventListener('change', (e) => handleSwitchGroup(e.target.value));
-    selMobile.addEventListener('change', (e) => handleSwitchGroup(e.target.value));
+    // selMobile.addEventListener('change', (e) => handleSwitchGroup(e.target.value));
 
     // Các nút trên Header
     document.getElementById('btnSaveGroup').addEventListener('click', () => saveCurrentGroupToDB(appState));
@@ -144,7 +144,7 @@ export function bindGlobalActions(appState) {
                 member.plusChecked[criterionId] = target.checked;
             }
             sheetEdited(appState);
-            renderActiveGroupMatrix(appState);
+            updateMemberColumn(appState, memberIdx);
         }
     });
 
@@ -156,17 +156,9 @@ export function bindGlobalActions(appState) {
             const member = group.members[memberIdx];
             if (!member) return;
 
-            // Giữ vị trí con trỏ khi re-render ô input
-            const cursorPos = target.selectionStart;
             member.scoreNumber = target.value;
             sheetEdited(appState);
-            renderActiveGroupMatrix(appState);
-
-            const newInputs = matrixTable.querySelectorAll('input[data-action="update-number"]');
-            if (newInputs[memberIdx]) {
-                newInputs[memberIdx].focus();
-                newInputs[memberIdx].setSelectionRange(cursorPos, cursorPos);
-            }
+            updateMemberColumn(appState, memberIdx);
         }
     });
 

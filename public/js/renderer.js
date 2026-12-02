@@ -1,4 +1,4 @@
-import { evaluateMember, findDecimalScores } from './evaluator.js';
+import { evaluateMember, findInvalidScores, describeInvalidScores } from './evaluator.js';
 import { rosterStatus } from './config.js';
 
 export function escapeHtml(str) {
@@ -9,6 +9,86 @@ export function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
+}
+
+const STAT_PILL_CLASSES = {
+    'Tốt': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    'Tốt nhắc nhở': 'bg-teal-50 text-teal-700 border-teal-200',
+    'Khá': 'bg-blue-50 text-blue-700 border-blue-200',
+    'Khá nhắc nhở': 'bg-amber-50 text-amber-800 border-amber-200',
+    'Trung bình': 'bg-orange-50 text-orange-700 border-orange-200',
+    'Yếu': 'bg-rose-50 text-rose-700 border-rose-200',
+    'Kém': 'bg-red-100 text-red-800 border-red-300'
+};
+
+const NUMBER_INPUT_CLASS = 'w-24 sm:w-28 h-9 px-2 text-center text-xs sm:text-sm rounded-lg border focus:outline-none focus:ring-2 focus:ring-navy-800 transition';
+const CHECKED_CELL_CLASSES = { minus: 'bg-rose-50/90', plus: 'bg-emerald-50/90' };
+
+// Thống kê nhanh xếp loại
+function renderStats(evaluations) {
+    const rankCounts = {};
+    evaluations.forEach(ev => {
+        rankCounts[ev.rank] = (rankCounts[ev.rank] || 0) + 1;
+    });
+
+    document.getElementById('groupStatsSummary').innerHTML = Object.entries(rankCounts).map(([rankName, count]) =>
+        `<span class="px-2 py-0.5 rounded border font-semibold ${STAT_PILL_CLASSES[rankName]}">${rankName}: ${count}</span>`
+    ).join('');
+}
+
+function rankBadgeHtml(ev) {
+    return `<span class="inline-block px-2.5 py-1 rounded-md text-xs sm:text-sm font-bold border shadow-2xs whitespace-nowrap ${ev.badgeClass}">${ev.rank}</span>`;
+}
+
+// Màu ô nhập và dòng gợi ý bên dưới ô ghi số
+function numberFeedback(rawInput, ev) {
+    const invalid = findInvalidScores(rawInput);
+    if (invalid.length) {
+        return {
+            inputClass: 'border-red-600 bg-red-50 text-red-900 font-semibold',
+            hintClass: 'font-bold text-red-700',
+            hint: `Lỗi: ${describeInvalidScores(invalid)}`
+        };
+    }
+    if (ev.parsedScores.length === 0) {
+        return { inputClass: 'border-slate-300 bg-white text-slate-800', hintClass: 'text-slate-400', hint: 'Cách nhau dấu phẩy' };
+    }
+
+    const read = `(điểm ${ev.parsedScores.join('; ')})`;
+    if (ev.numberNetDelta > 0) {
+        return { inputClass: 'border-rose-400 bg-rose-50 text-rose-900 font-semibold', hintClass: 'font-semibold text-rose-700', hint: `+${ev.numberNetDelta} lỗi ${read}` };
+    }
+    if (ev.numberNetDelta < 0) {
+        return { inputClass: 'border-emerald-400 bg-emerald-50 text-emerald-900 font-semibold', hintClass: 'font-semibold text-emerald-700', hint: `Gỡ ${Math.abs(ev.numberNetDelta)} lỗi ${read}` };
+    }
+    return { inputClass: 'border-blue-400 bg-blue-50/60 text-navy-900 font-semibold', hintClass: 'font-medium text-navy-800', hint: `Hòa 0đ ${read}` };
+}
+
+function numberHintHtml(feedback) {
+    return `<span class="block max-w-[130px] text-[10px] leading-tight ${feedback.hintClass}">${escapeHtml(feedback.hint)}</span>`;
+}
+
+// Sau khi tích ô hoặc gõ điểm: chỉ cập nhật cột đó và phần thống kê
+export function updateMemberColumn(appState, memberIdx) {
+    if (!rosterStatus.ready) return;
+    const table = document.getElementById('matrixTable');
+    const members = appState.groups[appState.activeGroupIndex].members;
+    const evaluations = members.map(m => evaluateMember(m, appState.criteria));
+    const ev = evaluations[memberIdx];
+
+    table.querySelectorAll(`input[data-action="toggle-check"][data-member-idx="${memberIdx}"]`).forEach(box => {
+        const cell = box.closest('td');
+        cell.classList.toggle(CHECKED_CELL_CLASSES[box.dataset.type], box.checked);
+        cell.classList.toggle('hover:bg-slate-50', !box.checked);
+    });
+
+    const input = table.querySelector(`input[data-action="update-number"][data-member-idx="${memberIdx}"]`);
+    const feedback = numberFeedback(members[memberIdx].scoreNumber, ev);
+    input.className = `${NUMBER_INPUT_CLASS} ${feedback.inputClass}`;
+    table.querySelector(`[data-hint-idx="${memberIdx}"]`).innerHTML = numberHintHtml(feedback);
+
+    table.querySelector(`[data-rank-idx="${memberIdx}"]`).innerHTML = rankBadgeHtml(ev);
+    renderStats(evaluations);
 }
 
 export function renderActiveGroupMatrix(appState) {
@@ -27,24 +107,26 @@ export function renderActiveGroupMatrix(appState) {
     const evaluations = members.map(m => evaluateMember(m, criteria));
 
     // Thống kê nhanh xếp loại
-    const rankCounts = {};
-    evaluations.forEach(ev => {
-        rankCounts[ev.rank] = (rankCounts[ev.rank] || 0) + 1;
-    });
+    // const rankCounts = {};
+    // evaluations.forEach(ev => {
+    //     rankCounts[ev.rank] = (rankCounts[ev.rank] || 0) + 1;
+    // });
 
-    const statsHtml = Object.entries(rankCounts).map(([rankName, count]) => {
-        let pillClass = 'bg-slate-100 text-slate-700 border-slate-200';
-        if (rankName === 'Tốt') pillClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        else if (rankName === 'Tốt nhắc nhở') pillClass = 'bg-teal-50 text-teal-700 border-teal-200';
-        else if (rankName === 'Khá') pillClass = 'bg-blue-50 text-blue-700 border-blue-200';
-        else if (rankName === 'Khá nhắc nhở') pillClass = 'bg-amber-50 text-amber-800 border-amber-200';
-        else if (rankName === 'Trung bình') pillClass = 'bg-orange-50 text-orange-700 border-orange-200';
-        else if (rankName === 'Yếu') pillClass = 'bg-rose-50 text-rose-700 border-rose-200';
-        else if (rankName === 'Kém') pillClass = 'bg-red-100 text-red-800 border-red-300';
+    // const statsHtml = Object.entries(rankCounts).map(([rankName, count]) => {
+    //     let pillClass = 'bg-slate-100 text-slate-700 border-slate-200';
+    //     if (rankName === 'Tốt') pillClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    //     else if (rankName === 'Tốt nhắc nhở') pillClass = 'bg-teal-50 text-teal-700 border-teal-200';
+    //     else if (rankName === 'Khá') pillClass = 'bg-blue-50 text-blue-700 border-blue-200';
+    //     else if (rankName === 'Khá nhắc nhở') pillClass = 'bg-amber-50 text-amber-800 border-amber-200';
+    //     else if (rankName === 'Trung bình') pillClass = 'bg-orange-50 text-orange-700 border-orange-200';
+    //     else if (rankName === 'Yếu') pillClass = 'bg-rose-50 text-rose-700 border-rose-200';
+    //     else if (rankName === 'Kém') pillClass = 'bg-red-100 text-red-800 border-red-300';
 
-        return `<span class="px-2 py-0.5 rounded border font-semibold ${pillClass}">${rankName}: ${count}</span>`;
-    }).join('');
-    document.getElementById('groupStatsSummary').innerHTML = statsHtml;
+    //     return `<span class="px-2 py-0.5 rounded border font-semibold ${pillClass}">${rankName}: ${count}</span>`;
+    // }).join('');
+    // document.getElementById('groupStatsSummary').innerHTML = statsHtml;
+
+    renderStats(evaluations);
 
     const table = document.getElementById('matrixTable');
 
@@ -204,37 +286,39 @@ export function renderActiveGroupMatrix(appState) {
                 </span>
             </td>
             <td colspan="${Math.max(1, members.length)}" class="bg-blue-50/40 px-3 py-1.5 text-[11px] text-navy-800 italic">
-                Nhập điểm nguyên, nhiều điểm cách nhau dấu phẩy (VD: 8, 4, 10). Từ 6→10 cộng 1→5; từ 4→0 trừ 1→5; điểm 5 giữ nguyên.
+                Chỉ nhập số nguyên 0–10, nhiều điểm cách nhau dấu phẩy (VD: 8, 4, 10). Lưu ý: “8,5” là hai điểm 8 và 5. Từ 6→10 cộng 1→5; từ 4→0 trừ 1→5; điểm 5 giữ nguyên.
             </td>
         </tr>
     `;
 
     const numberCellsHtml = members.map((m, mIdx) => {
         const rawStr = m.scoreNumber !== undefined && m.scoreNumber !== null ? String(m.scoreNumber) : '';
-        const ev = evaluations[mIdx];
-        const hasScores = ev.parsedScores.length > 0;
+        // const ev = evaluations[mIdx];
+        // const hasScores = ev.parsedScores.length > 0;
 
-        let inputBorder = 'border-slate-300 bg-white text-slate-800';
-        let hintHtml = '<span class="text-[10px] text-slate-400">Cách nhau dấu phẩy</span>';
+        // let inputBorder = 'border-slate-300 bg-white text-slate-800';
+        // let hintHtml = '<span class="text-[10px] text-slate-400">Cách nhau dấu phẩy</span>';
 
-        if (hasScores) {
-            if (ev.numberNetDelta > 0) {
-                inputBorder = 'border-rose-400 bg-rose-50 text-rose-900 font-semibold';
-                hintHtml = `<span class="text-[10px] font-semibold text-rose-700">+${ev.numberNetDelta} lỗi (${ev.parsedScores.length} điểm)</span>`;
-            } else if (ev.numberNetDelta < 0) {
-                inputBorder = 'border-emerald-400 bg-emerald-50 text-emerald-900 font-semibold';
-                hintHtml = `<span class="text-[10px] font-semibold text-emerald-700">Gỡ ${Math.abs(ev.numberNetDelta)} lỗi (${ev.parsedScores.length} điểm)</span>`;
-            } else {
-                inputBorder = 'border-blue-400 bg-blue-50/60 text-navy-900 font-semibold';
-                hintHtml = `<span class="text-[10px] font-medium text-navy-800">Hòa 0đ (${ev.parsedScores.length} điểm)</span>`;
-            }
-        }
+        // if (hasScores) {
+        //     if (ev.numberNetDelta > 0) {
+        //         inputBorder = 'border-rose-400 bg-rose-50 text-rose-900 font-semibold';
+        //         hintHtml = `<span class="text-[10px] font-semibold text-rose-700">+${ev.numberNetDelta} lỗi (điểm ${ev.parsedScores.join('; ')})</span>`;
+        //     } else if (ev.numberNetDelta < 0) {
+        //         inputBorder = 'border-emerald-400 bg-emerald-50 text-emerald-900 font-semibold';
+        //         hintHtml = `<span class="text-[10px] font-semibold text-emerald-700">Gỡ ${Math.abs(ev.numberNetDelta)} lỗi (điểm ${ev.parsedScores.join('; ')})</span>`;
+        //     } else {
+        //         inputBorder = 'border-blue-400 bg-blue-50/60 text-navy-900 font-semibold';
+        //         hintHtml = `<span class="text-[10px] font-medium text-navy-800">Hòa 0đ (điểm ${ev.parsedScores.join('; ')})</span>`;
+        //     }
+        // }
 
-        const decimals = findDecimalScores(rawStr);
-        if (decimals.length) {
-            inputBorder = 'border-red-600 bg-red-50 text-red-900 font-semibold';
-            hintHtml = `<span class="text-[10px] font-bold text-red-700">Lỗi: điểm lẻ ${escapeHtml(decimals.join('; '))}. Chỉ nhập điểm nguyên</span>`;
-        }
+        // const invalid = findInvalidScores(rawStr);
+        // if (invalid.length) {
+        //     inputBorder = 'border-red-600 bg-red-50 text-red-900 font-semibold';
+        //     hintHtml = `<span class="block max-w-[130px] text-[10px] leading-tight font-bold text-red-700">Lỗi: ${escapeHtml(describeInvalidScores(invalid))}</span>`;
+        // }
+
+        const feedback = numberFeedback(rawStr, evaluations[mIdx]);
 
         return `
             <td class="border-b border-r border-slate-200 p-2 text-center bg-slate-50/30 align-middle">
@@ -245,8 +329,8 @@ export function renderActiveGroupMatrix(appState) {
                         value="${escapeHtml(rawStr)}"
                         data-action="update-number"
                         data-member-idx="${mIdx}"
-                        class="w-24 sm:w-28 h-9 px-2 text-center text-xs sm:text-sm rounded-lg border ${inputBorder} focus:outline-none focus:ring-2 focus:ring-navy-800 transition">
-                    ${hintHtml}
+                        class="${NUMBER_INPUT_CLASS} ${feedback.inputClass}">
+                    <div data-hint-idx="${mIdx}">${numberHintHtml(feedback)}</div>
                 </div>
             </td>
         `;
@@ -267,11 +351,9 @@ export function renderActiveGroupMatrix(appState) {
     `;
 
     // 5. DÒNG CUỐI CÙNG (TFOOT): TỰ ĐỘNG HIỂN THỊ XẾP LOẠI CHỮ
-    const rankCellsHtml = evaluations.map(ev => `
-        <td class="bg-slate-100 border-t-2 border-t-navy-900 border-r border-slate-200 px-2 py-3 text-center">
-            <span class="inline-block px-2.5 py-1 rounded-md text-xs sm:text-sm font-bold border shadow-2xs whitespace-nowrap ${ev.badgeClass}">
-                ${ev.rank}
-            </span>
+    const rankCellsHtml = evaluations.map((ev, mIdx) => `
+        <td data-rank-idx="${mIdx}" class="bg-slate-100 border-t-2 border-t-navy-900 border-r border-slate-200 px-2 py-3 text-center">
+            ${rankBadgeHtml(ev)}
         </td>
     `).join('');
 

@@ -68,10 +68,14 @@ router.post('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res)
     const { date, note, groupId, members } = input;
 
     try {
-        const { evaluateMember, findDecimalScores } = await evaluatorModule;
+        const { evaluateMember, findInvalidScores, describeInvalidScores } = await evaluatorModule;
 
-        if (members.some(m => findDecimalScores(m.scoreRawInput).length > 0)) {
-            return res.status(400).json({ success: false, message: 'Chỉ nhận điểm nguyên, không nhập điểm lẻ như 8.5.' });
+        const invalid = members.flatMap(m => findInvalidScores(m.scoreRawInput));
+        if (invalid.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Ô ghi số chỉ nhận số nguyên 0-10, cách nhau bằng dấu phẩy. Sai: ${describeInvalidScores(invalid.slice(0, 5))}.`
+            });
         }
 
         const groupStudentIds = new Set(await fetchGroupStudents(groupId));

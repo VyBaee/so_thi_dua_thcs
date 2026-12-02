@@ -2,7 +2,7 @@ import { persistState, rosterStatus } from './config.js';
 import { apiFetch } from './api.js';
 import { fetchRecords, getSheet, openSheet, sheetSaved, changedElsewhere, setSaving, setDbStatus } from './sheet.js';
 import { toEntry } from './drafts.js';
-import { evaluateMember, findDecimalScores } from './evaluator.js';
+import { evaluateMember, findInvalidScores } from './evaluator.js';
 import { showToast } from './actions.js';
 
 export async function saveCurrentGroupToDB(appState) {
@@ -20,9 +20,9 @@ export async function saveCurrentGroupToDB(appState) {
     }
 
     // Điểm và xếp loại do server tính lại
-    const withDecimals = group.members.filter(m => findDecimalScores(m.scoreNumber).length > 0);
-    if (withDecimals.length > 0) {
-        showToast(`Chưa lưu: chỉ nhận điểm nguyên. Hãy sửa điểm của ${withDecimals.map(m => m.name).join(', ')}.`, '⚠️');
+    const invalidMembers = group.members.filter(m => findInvalidScores(m.scoreNumber).length > 0);
+    if (invalidMembers.length > 0) {
+        showToast(`Chưa lưu: ô ghi số bị sai ở ${invalidMembers.map(m => m.name).join(', ')}.`, '⚠️');
         return;
     }
 
@@ -66,7 +66,7 @@ export async function saveCurrentGroupToDB(appState) {
         }
 
         sheetSaved(appState, data.records);
-        setDbStatus('bg-emerald-400', `Đã lưu ${group.name} lúc ${new Date().toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}`);
+        setDbStatus('bg-emerald-400', `Đã lưu ${group.name} lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`);
         showToast(data.message, '✅');
     } catch (err) {
         fail(`${err.message || 'Không kết nối được máy chủ.'} Bản nháp vẫn còn trên trình duyệt này.`);

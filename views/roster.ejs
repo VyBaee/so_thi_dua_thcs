@@ -37,6 +37,11 @@
             <!-- Render tự động 4 tổ bằng /js/roster.js -->
             <div class="col-span-full text-center py-12 text-slate-500 text-sm">Đang tải danh sách học sinh từ Supabase...</div>
         </div>
+        <!-- Học sinh đã chuyển đi, có thể khôi phục -->
+        <section id="inactiveSection" class="hidden mt-5 bg-white rounded-xl border border-slate-300 p-4">
+            <h3 class="text-sm font-bold text-navy-900 mb-2">Học sinh đã chuyển đi (<span id="inactiveCount">0</span>)</h3>
+            <ul id="inactiveList" class="divide-y divide-slate-200"></ul>
+        </section>
     </main>
 
     <!-- Modal Thêm học sinh mới chuyển đến -->
@@ -63,6 +68,12 @@
                 <button type="button" id="btnConfirmAddStudent" class="px-4 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer">Thêm vào tổ</button>
             </div>
         </div>
+    </div>
+
+    <!-- Thanh hoàn tác sau khi chuyển học sinh đi -->
+    <div id="undoBar" class="fixed bottom-4 left-4 z-50 hidden items-center gap-3 bg-navy-900 text-white px-4 py-3 rounded-lg shadow-lg border border-slate-700 text-sm">
+        <span id="undoText"></span>
+        <button type="button" id="btnUndo" class="font-bold text-emerald-300 hover:text-emerald-200 underline cursor-pointer">Hoàn tác (<span id="undoSeconds">10</span>s)</button>
     </div>
 
     <%- include('partials/modals') %>

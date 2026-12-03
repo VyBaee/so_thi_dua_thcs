@@ -61,8 +61,15 @@ export function toEntry(member, criteria) {
     };
 }
 
-// DB và bản nháp lưu tên đề mục, bảng dùng ID: ghép theo tên. Đề mục máy này chưa có
-// (hoặc đã bị xóa) thì thêm lại để không làm mất dấu chấm.
+// Đề mục "cũ": có trong bản chấm đã lưu hoặc bản nháp nhưng không còn trong bộ đề mục hiện tại
+// (đã bị ẩn hoặc đổi tên). Chỉ tồn tại trong bảng đang mở, không bao giờ được lưu vào bộ đề mục.
+export function stripOldCriteria(criteria) {
+    criteria.minus = criteria.minus.filter(c => !c.old);
+    criteria.plus = criteria.plus.filter(c => !c.old);
+}
+
+// DB và bản nháp lưu tên đề mục, bảng dùng ID: ghép theo tên. Tên nào bộ đề mục hiện tại
+// không còn thì thêm thành đề mục cũ (chỉ cho bảng này) để dấu chấm không bị mất.
 export function marksFromRecord(record, criteria) {
     const r = record || EMPTY_RECORD;
     const marks = { minusChecked: {}, plusChecked: {}, scoreNumber: r.scoreRawInput || '' };
@@ -72,7 +79,7 @@ export function marksFromRecord(record, criteria) {
             labels.forEach(label => {
                 let criterion = criteria[type].find(c => c.label === label && !target[c.id]);
                 if (!criterion) {
-                    criterion = { id: `${type}_db_${Date.now()}_${criteria[type].length}`, label };
+                    criterion = { id: `old_${type}_${criteria[type].length}`, label, old: true };
                     criteria[type].push(criterion);
                 }
                 target[criterion.id] = true;

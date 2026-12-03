@@ -40,7 +40,7 @@ export function createInitialState() {
     };
 }
 
-// localStorage chỉ giữ bộ đề mục và tổ đang chọn; điểm nằm ở bản nháp riêng (drafts.js)
+// localStorage chỉ giữ tổ đang chọn. Bộ đề mục nằm trong database, điểm nháp ở drafts.js
 export function loadState() {
     const state = createInitialState();
     try {
@@ -50,10 +50,7 @@ export function loadState() {
         if (saved?.groups && !localStorage.getItem(`${STORAGE_KEY_MATRIX}_backup`)) {
             localStorage.setItem(`${STORAGE_KEY_MATRIX}_backup`, raw);
         }
-        if (saved?.criteria) {
-            state.criteria = saved.criteria;
-            if ([0, 1, 2, 3].includes(saved.activeGroupIndex)) state.activeGroupIndex = saved.activeGroupIndex;
-        }
+        if ([0, 1, 2, 3].includes(saved?.activeGroupIndex)) state.activeGroupIndex = saved.activeGroupIndex;
     } catch (e) {
         console.error('Lỗi đọc dữ liệu lưu trữ:', e);
     }
@@ -62,8 +59,8 @@ export function loadState() {
 
 export function persistState(appState) {
     try {
-        const { activeGroupIndex, criteria } = appState;
-        localStorage.setItem(STORAGE_KEY_MATRIX, JSON.stringify({ activeGroupIndex, criteria }));
+        const { activeGroupIndex } = appState;
+        localStorage.setItem(STORAGE_KEY_MATRIX, JSON.stringify({ activeGroupIndex }));
     } catch (e) {
         console.error('Lỗi lưu trạng thái:', e);
     }
@@ -88,4 +85,18 @@ export async function syncRosterFromServer(appState) {
             scoreNumber: ''
         }))
     }));
+}
+
+// Tải bộ đề mục dùng chung từ Supabase. Ném lỗi nếu không tải được.
+export async function syncCriteriaFromServer(appState) {
+    const { res, data } = await apiFetch('/api/criteria');
+    const c = data?.criteria;
+    if (!res.ok || !data?.success || !Array.isArray(c?.minus) || !Array.isArray(c?.plus) || !c.numberLabel) {
+        throw new Error(data?.message || 'Máy chủ không trả về bộ tiêu chí.');
+    }
+    appState.criteria = {
+        minus: c.minus.map(({ id, label }) => ({ id, label })),
+        plus: c.plus.map(({ id, label }) => ({ id, label })),
+        numberLabel: c.numberLabel
+    };
 }

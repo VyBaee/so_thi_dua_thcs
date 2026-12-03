@@ -44,7 +44,7 @@ export function showTableMessage(html) {
 }
 
 export function setSheetEnabled(enabled) {
-    ['btnSaveGroup', 'btnExportCsv', 'btnResetGroup', 'recordNote'].forEach(id => {
+    ['btnSaveGroup', 'btnExportExcel', 'btnResetGroup', 'recordNote'].forEach(id => {
         document.getElementById(id).disabled = !enabled;
     });
 }
@@ -141,6 +141,7 @@ export async function openSheet(appState) {
     }
 
     sheet.expected = {};
+    drafts.stripOldCriteria(appState.criteria); // bỏ đề mục cũ của bảng trước
     group.members.forEach(m => {
         Object.assign(m, drafts.marksFromRecord(edits[m.id] || byStudent.get(m.id), appState.criteria));
         // Giữ "base" cũ của phần nháp, để lúc lưu vẫn được cảnh báo ghi đè
@@ -150,7 +151,7 @@ export async function openSheet(appState) {
 
     appState.note = noteEdit ? noteEdit.value : sheet.savedNote;
     noteInput.value = appState.note;
-    persistState(appState); // có thể đã thêm đề mục lấy từ DB
+    persistState(appState);
     current = sheet;
     rosterStatus.ready = true;
     setSheetEnabled(true);

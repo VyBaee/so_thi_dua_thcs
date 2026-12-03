@@ -2,6 +2,7 @@
 
 Ứng dụng web để giáo viên chấm điểm thi đua hằng ngày cho học sinh theo 4 tổ.
 Có hai màn hình cho giáo viên (Sổ chấm thi đua, Danh sách tổ) và một màn hình xem kết quả cho học sinh.
+Bộ đề mục chấm điểm lưu trong database nên mọi máy dùng chung; nút **Xuất Excel** tạo file `.xlsx` đã kẻ bảng và tô màu sẵn.
 
 ## Công nghệ
 
@@ -35,7 +36,8 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 ## Cấu trúc thư mục
 
 - `server.js`: khởi động server, các màn hình
-- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), đăng nhập (`authRoutes`)
+- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), đăng nhập (`authRoutes`)
+- `services/`: nghiệp vụ tách khỏi route (hiện có bộ đề mục)
 - `middleware/`, `config/`, `validation/`: xác thực, cấu hình, kiểm tra dữ liệu vào
 - `views/`: giao diện EJS. `public/js/`: mã chạy trên trình duyệt
 - `supabase/`: file SQL (xem bên dưới)
@@ -46,6 +48,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 | --- | --- |
 | `schema.sql` | Dựng database mới |
 | `03_save_roster_function.sql` | Dựng database mới (hàm lưu danh sách tổ trong một giao dịch) |
+| `04_tieu_chi.sql` | Chỉ cần với database cũ tạo trước khi có bảng `criteria` (bộ đề mục dùng chung) |
 | `00_kiem_tra.sql` | Chỉ đọc: kiểm tra cấu trúc database đang chạy |
 | `01_unique_eval_per_day.sql`, `02_bat_rls.sql` | Chỉ cần với database cũ tạo trước khi có `schema.sql` |
 

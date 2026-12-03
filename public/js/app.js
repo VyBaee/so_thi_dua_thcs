@@ -1,21 +1,21 @@
-import { loadState, syncRosterFromServer } from './config.js';
+import { loadState, syncRosterFromServer, syncCriteriaFromServer } from './config.js';
 import { escapeHtml } from './renderer.js';
 import { bindGlobalActions } from './actions.js';
 import { openSheet, setDbStatus, showTableMessage } from './sheet.js';
 
 export let appState = loadState();
 
-// Tải danh sách thật, sau đó mở bảng chấm của tổ và ngày đang chọn
+// Tải danh sách học sinh và bộ đề mục, sau đó mở bảng chấm của tổ và ngày đang chọn
 async function loadRoster() {
-    showTableMessage('Đang tải danh sách học sinh...');
+    showTableMessage('Đang tải danh sách học sinh và bộ đề mục...');
     setDbStatus('bg-amber-400', 'Đang tải danh sách...');
     try {
-        await syncRosterFromServer(appState);
+        await Promise.all([syncRosterFromServer(appState), syncCriteriaFromServer(appState)]);
     } catch (err) {
-        console.error('Không thể tải danh sách học sinh:', err);
+        console.error('Không thể tải danh sách học sinh hoặc bộ đề mục:', err);
         setDbStatus('bg-rose-400', 'Chưa tải được danh sách');
         showTableMessage(`
-            <p class="text-rose-700 font-semibold mb-1">Không tải được danh sách học sinh. Tạm khóa chấm và lưu.</p>
+            <p class="text-rose-700 font-semibold mb-1">Không tải được danh sách học sinh hoặc bộ đề mục. Tạm khóa chấm và lưu.</p>
             <p class="mb-3">${escapeHtml(err.message)}</p>
             <button type="button" id="btnRetryRoster" class="bg-navy-900 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer">Thử lại</button>
         `);

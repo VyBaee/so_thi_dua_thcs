@@ -200,12 +200,12 @@ export function renderActiveGroupMatrix(appState) {
             <tr class="group/row">
                 <td class="sticky-col bg-white group-hover/row:bg-slate-50 border-b border-r border-slate-200 px-3 sm:px-4 py-2 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                     <div class="flex items-center justify-between gap-1.5">
-                        <span class="text-xs sm:text-sm text-slate-800 font-medium leading-snug">${escapeHtml(item.label)}</span>
+                        <span class="text-xs sm:text-sm text-slate-800 font-medium leading-snug">${escapeHtml(item.label)}${item.old ? ' <em class="text-[11px] font-normal text-slate-400">(đề mục cũ)</em>' : ''}</span>
                         <div class="flex items-center gap-0.5 shrink-0 opacity-80 sm:opacity-0 sm:group-hover/row:opacity-100 transition">
-                            <button type="button" data-action="edit-criterion" data-type="minus" data-c-idx="${cIdx}" class="text-slate-400 hover:text-navy-800 p-1 rounded cursor-pointer" title="Sửa tên đề mục">
+                            ${item.old ? '' : `<button type="button" data-action="edit-criterion" data-type="minus" data-c-idx="${cIdx}" class="text-slate-400 hover:text-navy-800 p-1 rounded cursor-pointer" title="Sửa tên đề mục">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                            </button>
-                            ${criteria.minus.length > 1 ? `
+                            </button>`}
+                            ${!item.old && criteria.minus.filter(c => !c.old).length > 1 ? `
                             <button type="button" data-action="remove-criterion" data-type="minus" data-c-idx="${cIdx}" class="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer" title="Xóa đề mục">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
                             </button>` : ''}
@@ -259,12 +259,12 @@ export function renderActiveGroupMatrix(appState) {
             <tr class="group/row">
                 <td class="sticky-col bg-white group-hover/row:bg-slate-50 border-b border-r border-slate-200 px-3 sm:px-4 py-2 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
                     <div class="flex items-center justify-between gap-1.5">
-                        <span class="text-xs sm:text-sm text-slate-800 font-medium leading-snug">${escapeHtml(item.label)}</span>
+                        <span class="text-xs sm:text-sm text-slate-800 font-medium leading-snug">${escapeHtml(item.label)}${item.old ? ' <em class="text-[11px] font-normal text-slate-400">(đề mục cũ)</em>' : ''}</span>
                         <div class="flex items-center gap-0.5 shrink-0 opacity-80 sm:opacity-0 sm:group-hover/row:opacity-100 transition">
-                            <button type="button" data-action="edit-criterion" data-type="plus" data-c-idx="${cIdx}" class="text-slate-400 hover:text-navy-800 p-1 rounded cursor-pointer" title="Sửa tên đề mục">
+                            ${item.old ? '' : `<button type="button" data-action="edit-criterion" data-type="plus" data-c-idx="${cIdx}" class="text-slate-400 hover:text-navy-800 p-1 rounded cursor-pointer" title="Sửa tên đề mục">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                            </button>
-                            ${criteria.plus.length > 1 ? `
+                            </button>`}
+                            ${!item.old && criteria.plus.filter(c => !c.old).length > 1 ? `
                             <button type="button" data-action="remove-criterion" data-type="plus" data-c-idx="${cIdx}" class="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer" title="Xóa đề mục">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
                             </button>` : ''}

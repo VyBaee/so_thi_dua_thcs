@@ -1,6 +1,7 @@
 import { persistState } from './config.js';
+import { apiFetch } from './api.js';
 import { renderActiveGroupMatrix, updateMemberColumn, escapeHtml } from './renderer.js';
-import { saveCurrentGroupToDB, exportCurrentGroupCSV } from './exporter.js';
+import { saveCurrentGroupToDB, exportCurrentGroupExcel } from './exporter.js';
 import { openSheet, sheetEdited } from './sheet.js';
 
 let toastTimer = null;
@@ -57,6 +58,22 @@ export function openTextPromptModal(title, initialValue, onConfirm, placeholder 
     };
 }
 
+// Gọi API bộ đề mục; luôn báo lỗi cho người dùng. Trả về dữ liệu khi thành công, ngược lại null.
+async function criteriaApi(url, method, body, failMessage) {
+    try {
+        const { res, data } = await apiFetch(url, {
+            method,
+            headers: body ? { 'Content-Type': 'application/json' } : undefined,
+            body: body ? JSON.stringify(body) : undefined
+        });
+        if (res.ok && data?.success) return data;
+        showToast(data?.message || failMessage, '⚠️');
+    } catch (err) {
+        showToast(`${failMessage} Hãy kiểm tra kết nối.`, '⚠️');
+    }
+    return null;
+}
+
 export function bindGlobalActions(appState) {
     const dateInput = document.getElementById('recordDate');
     const noteInput = document.getElementById('recordNote');
@@ -96,7 +113,7 @@ export function bindGlobalActions(appState) {
 
     // Các nút trên Header
     document.getElementById('btnSaveGroup').addEventListener('click', () => saveCurrentGroupToDB(appState));
-    document.getElementById('btnExportCsv').addEventListener('click', () => exportCurrentGroupCSV(appState));
+    document.getElementById('btnExportExcel').addEventListener('click', () => exportCurrentGroupExcel(appState));
     document.getElementById('btnResetGroup').addEventListener('click', () => {
         const group = appState.groups[appState.activeGroupIndex];
         document.getElementById('resetGroupName').textContent = group.name;
@@ -162,47 +179,61 @@ export function bindGlobalActions(appState) {
         }
     });
 
-    matrixTable.addEventListener('click', (e) => {
+    matrixTable.addEventListener('click', async (e) => {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
 
         const action = btn.dataset.action;
-        const group = appState.groups[appState.activeGroupIndex];
+        const type = btn.dataset.type;
+        const cIdx = parseInt(btn.dataset.cIdx, 10);
+        const list = type ? appState.criteria[type] : null;
 
+        // Mọi thay đổi đề mục lưu lên server dùng chung; chỉ sửa trên màn hình khi server đã xác nhận
         if (action === 'add-criterion') {
-            const type = btn.dataset.type;
             const title = type === 'minus' ? 'Thêm đề mục Điểm trừ' : 'Thêm đề mục Điểm cộng';
             const placeholder = type === 'minus' ? 'VD: Không làm trực nhật' : 'VD: Xung phong chữa bài';
-            openTextPromptModal(title, '', (label) => {
-                const list = type === 'minus' ? appState.criteria.minus : appState.criteria.plus;
-                list.push({ id: `${type}_${Date.now()}`, label });
-                persistState(appState);
-                renderActiveGroupMatrix(appState);
+            openTextPromptModal(title, '', async (label) => {
+                const data = await criteriaApi('/api/criteria', 'POST', { type, label }, 'Không thể thêm đề mục.');
+                if (!data) return;
+
+                sheetEdited(appState); // lưu nháp trước khi dựng lại bảng
+                const current = appState.criteria[type];
+                const firstOld = current.findIndex(c => c.old);
+                current.splice(firstOld === -1 ? current.length : firstOld, 0, data.criterion); // trước các đề mục cũ
+                await openSheet(appState);
                 showToast('Đã thêm đề mục mới!', '📝');
             }, placeholder);
         } else if (action === 'edit-criterion') {
-            const type = btn.dataset.type;
-            const cIdx = parseInt(btn.dataset.cIdx, 10);
-            const list = type === 'minus' ? appState.criteria.minus : appState.criteria.plus;
-            openTextPromptModal('Sửa tên đề mục', list[cIdx].label, (newLabel) => {
-                list[cIdx].label = newLabel;
-                persistState(appState);
+            const criterion = list?.[cIdx];
+            if (!criterion || criterion.old) return;
+            openTextPromptModal('Sửa tên đề mục', criterion.label, async (newLabel) => {
+                const data = await criteriaApi(`/api/criteria/${criterion.id}`, 'PATCH', { label: newLabel }, 'Không thể sửa tên đề mục.');
+                if (!data) return;
+
+                // Dấu chấm đi theo đề mục sang tên mới; bản chấm của các ngày cũ vẫn giữ tên cũ
+                criterion.label = data.criterion.label;
                 sheetEdited(appState);
-                renderActiveGroupMatrix(appState);
+                await openSheet(appState);
+                showToast('Đã đổi tên đề mục.', '✅');
             });
         } else if (action === 'remove-criterion') {
-            const type = btn.dataset.type;
-            const cIdx = parseInt(btn.dataset.cIdx, 10);
-            const list = type === 'minus' ? appState.criteria.minus : appState.criteria.plus;
-            if (list.length <= 1) return;
-            list.splice(cIdx, 1);
-            persistState(appState);
-            sheetEdited(appState);
-            renderActiveGroupMatrix(appState);
+            const criterion = list?.[cIdx];
+            if (!criterion || criterion.old) return;
+            if (!window.confirm(`Ẩn đề mục "${criterion.label}" khỏi bảng chấm của mọi người?\n\nĐiểm đã chấm trước đây vẫn được giữ nguyên.`)) return;
+
+            const data = await criteriaApi(`/api/criteria/${criterion.id}`, 'DELETE', null, 'Không thể xóa đề mục.');
+            if (!data) return;
+
+            sheetEdited(appState); // lưu nháp (còn dấu chấm ở đề mục này) trước khi bỏ đề mục
+            appState.criteria[type] = appState.criteria[type].filter(c => c.id !== criterion.id);
+            await openSheet(appState);
+            showToast('Đã ẩn đề mục. Bản chấm cũ vẫn được giữ.', '🗑️');
         } else if (action === 'edit-number-label') {
-            openTextPromptModal('Sửa tên dòng ghi số', appState.criteria.numberLabel, (newLabel) => {
-                appState.criteria.numberLabel = newLabel;
-                persistState(appState);
+            openTextPromptModal('Sửa tên dòng ghi số', appState.criteria.numberLabel, async (newLabel) => {
+                const data = await criteriaApi('/api/criteria/number-label', 'PATCH', { label: newLabel }, 'Không thể sửa tên dòng ghi số.');
+                if (!data) return;
+
+                appState.criteria.numberLabel = data.numberLabel;
                 renderActiveGroupMatrix(appState);
             });
         }

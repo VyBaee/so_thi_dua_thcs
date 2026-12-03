@@ -2,8 +2,9 @@ import { persistState, rosterStatus } from './config.js';
 import { apiFetch } from './api.js';
 import { fetchRecords, getSheet, openSheet, sheetSaved, changedElsewhere, setSaving, setDbStatus } from './sheet.js';
 import { toEntry } from './drafts.js';
-import { evaluateMember, findInvalidScores } from './evaluator.js';
+import { findInvalidScores } from './evaluator.js';
 import { showToast } from './actions.js';
+import { buildGroupWorkbook } from './excelSheet.js';
 
 export async function saveCurrentGroupToDB(appState) {
     const sheet = getSheet();
@@ -76,58 +77,64 @@ export async function saveCurrentGroupToDB(appState) {
     }
 }
 
-export function exportCurrentGroupCSV(appState) {
+const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+let exceljsPromise = null;
+
+// Chỉ tải thư viện Excel khi lần đầu bấm xuất, để trang chấm không chậm đi
+function loadExcelJS() {
+    if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+    if (!exceljsPromise) {
+        exceljsPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = EXCELJS_URL;
+            script.async = true;
+            script.onload = () => (window.ExcelJS
+                ? resolve(window.ExcelJS)
+                : reject(new Error('Thư viện Excel không khởi động được.')));
+            script.onerror = () => {
+                exceljsPromise = null; // cho phép thử lại
+                script.remove();
+                reject(new Error('Không tải được thư viện xuất Excel. Hãy kiểm tra kết nối mạng.'));
+            };
+            document.head.appendChild(script);
+        });
+    }
+    return exceljsPromise;
+}
+
+export async function exportCurrentGroupExcel(appState) {
     const group = appState.groups[appState.activeGroupIndex];
-    const criteria = appState.criteria;
-    const members = group.members;
-    const dateVal = document.getElementById('recordDate').value || '';
-    const noteVal = document.getElementById('recordNote').value.trim();
+    if (group.members.length === 0) {
+        showToast(`${group.name} chưa có học sinh nào để xuất.`, '⚠️');
+        return;
+    }
 
-    let csv = '\uFEFF'; // UTF-8 BOM cho Excel tiếng Việt
-    csv += `"SỔ CHẤM THI ĐUA - ${group.name.toUpperCase()}","Ngày: ${dateVal}","${noteVal}"\n\n`;
+    const date = document.getElementById('recordDate').value || appState.date || '';
+    const note = document.getElementById('recordNote').value.trim();
+    const button = document.getElementById('btnExportExcel');
+    button.disabled = true;
 
-    const headerRow = ['"Đề mục thi đua"', ...members.map(m => `"${m.name.replace(/"/g, '""')}"`)];
-    csv += headerRow.join(',') + '\n';
+    try {
+        const ExcelJS = await loadExcelJS();
+        const workbook = buildGroupWorkbook(ExcelJS, { group, criteria: appState.criteria, date, note });
+        const buffer = await workbook.xlsx.writeBuffer();
 
-    csv += '"--- NHÓM 1: ĐIỂM TRỪ ---"\n';
-    criteria.minus.forEach(item => {
-        const row = [
-            `"${item.label.replace(/"/g, '""')}"`,
-            ...members.map(m => (m.minusChecked && m.minusChecked[item.id]) ? '"X"' : '""')
-        ];
-        csv += row.join(',') + '\n';
-    });
+        const url = URL.createObjectURL(new Blob([buffer], { type: XLSX_MIME }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `So_Thi_Dua_${group.name.replace(/\s+/g, '_')}_${date}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
 
-    csv += '"--- NHÓM 2: ĐIỂM CỘNG ---"\n';
-    criteria.plus.forEach(item => {
-        const row = [
-            `"${item.label.replace(/"/g, '""')}"`,
-            ...members.map(m => (m.plusChecked && m.plusChecked[item.id]) ? '"X"' : '""')
-        ];
-        csv += row.join(',') + '\n';
-    });
-
-    csv += '"--- NHÓM 3: DÒNG GHI SỐ (0-10) ---"\n';
-    const numRow = [
-        `"${criteria.numberLabel.replace(/"/g, '""')}"`,
-        ...members.map(m => (m.scoreNumber !== undefined && String(m.scoreNumber).trim() !== '') ? `"${String(m.scoreNumber).trim().replace(/"/g, '""')}"` : '""')
-    ];
-    csv += numRow.join(',') + '\n\n';
-
-    const rankRow = [
-        '"XẾP LOẠI THI ĐUA"',
-        ...members.map(m => `"${evaluateMember(m, criteria).rank}"`)
-    ];
-    csv += rankRow.join(',') + '\n';
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `So_Thi_Dua_${group.name.replace(/\s+/g, '_')}_${dateVal}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    showToast(`Đã xuất file Excel (.csv) cho ${group.name}!`, '📊');
+        showToast(`Đã xuất file Excel cho ${group.name}!`, '📊');
+    } catch (err) {
+        console.error('Lỗi xuất Excel:', err);
+        showToast(`Chưa xuất được Excel: ${err.message}`, '⚠️');
+    } finally {
+        // Đang lưu lên DB thì bảng bị khóa: không mở nút lại
+        if (!document.getElementById('matrixTable').inert) button.disabled = false;
+    }
 }

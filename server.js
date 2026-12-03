@@ -8,6 +8,7 @@ const { attachUser, requireAuth, requireRoles } = require('./middleware/authMidd
 const authRoutes = require('./routes/authRoutes');
 const rosterRoutes = require('./routes/rosterRoutes');
 const evaluationRoutes = require('./routes/evaluationRoutes');
+const criteriaRoutes = require('./routes/criteriaRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -89,6 +90,7 @@ app.get('/student', requireAuth, requireRoles('admin', 'student'), async (req, r
 app.use('/api/auth', authRoutes);
 app.use('/api/roster', rosterRoutes);
 app.use('/api/evaluations', evaluationRoutes);
+app.use('/api/criteria', criteriaRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server đang chạy tại: http://localhost:${PORT}`);

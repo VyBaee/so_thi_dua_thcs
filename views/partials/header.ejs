@@ -37,13 +37,19 @@
 
             <!-- Menu chuyển màn hình (Chỉ hiện cho Admin & Teacher) -->
             <% if (typeof user !== 'undefined' && user && (user.role === 'admin' || user.role === 'teacher')) { %>
+            <% const navClass = page => (typeof activePage !== 'undefined' && activePage === page) ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-300 hover:text-white'; %>
             <nav class="flex items-center bg-navy-800 p-1 rounded-lg border border-slate-700">
-                <a href="/" class="px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition <%= (typeof activePage !== 'undefined' && activePage === 'roster') ? 'text-slate-300 hover:text-white' : 'bg-emerald-600 text-white shadow-xs' %>">
+                <a href="/" class="px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition <%= navClass('index') %>">
                     Chấm thi đua
                 </a>
-                <a href="/roster" class="px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition <%= (typeof activePage !== 'undefined' && activePage === 'roster') ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-300 hover:text-white' %>">
+                <a href="/roster" class="px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition <%= navClass('roster') %>">
                     Danh sách 4 tổ
                 </a>
+                <% if (user.role === 'admin') { %>
+                <a href="/calendar" class="px-3 py-1 rounded-md text-xs sm:text-sm font-semibold transition <%= navClass('calendar') %>">
+                    Lịch năm học
+                </a>
+                <% } %>
             </nav>
             <% } %>
         </div>
@@ -62,9 +68,18 @@
                 </div>
                 <!-- <select id="groupSelectorMobile" class="hidden"></select> -->
 
-                <div class="flex items-center bg-navy-800 rounded-lg border border-slate-600 px-2.5 py-1.5">
+                <!-- Ô chọn ngày: chỉ dùng khi chưa có lịch năm học (xem weekPicker.js) -->
+                <div id="datePicker" class="flex items-center bg-navy-800 rounded-lg border border-slate-600 px-2.5 py-1.5">
                     <label for="recordDate" class="text-xs text-slate-300 mr-1.5">Ngày:</label>
                     <input type="date" id="recordDate" class="bg-transparent text-white text-xs sm:text-sm font-medium focus:outline-none">
+                </div>
+
+                <!-- Chọn theo tuần: hiện khi đã có lịch năm học -->
+                <div id="weekPicker" class="hidden flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-navy-800 rounded-lg border border-slate-600 px-2.5 py-1.5">
+                        <select id="weekSelect" class="bg-transparent text-white text-xs sm:text-sm font-medium focus:outline-none cursor-pointer"></select>
+                    </div>
+                    <div id="dayChips" class="flex items-center gap-1"></div>
                 </div>
 
                 <input type="text" id="recordNote" placeholder="VD: Tuần 12 - Thứ 2" class="bg-navy-800 text-white placeholder-slate-400 text-xs sm:text-sm rounded-lg border border-slate-600 px-2.5 py-1.5 focus:outline-none focus:border-emerald-400 w-32 sm:w-36">

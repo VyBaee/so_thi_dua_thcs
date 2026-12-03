@@ -36,11 +36,18 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 ## Cấu trúc thư mục
 
 - `server.js`: khởi động server, các màn hình
-- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), đăng nhập (`authRoutes`)
-- `services/`: nghiệp vụ tách khỏi route (hiện có bộ đề mục)
+- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), lịch năm học (`calendarRoutes`), đăng nhập (`authRoutes`)
+- `services/`: nghiệp vụ tách khỏi route (bộ đề mục, lịch năm học)
 - `middleware/`, `config/`, `validation/`: xác thực, cấu hình, kiểm tra dữ liệu vào
 - `views/`: giao diện EJS. `public/js/`: mã chạy trên trình duyệt
 - `supabase/`: file SQL (xem bên dưới)
+
+## Lịch năm học và lọc theo tuần
+
+- Trang `/calendar` (chỉ admin): nhập ngày bắt đầu học kỳ I và II. Mỗi học kỳ tự chia thành tuần T2–CN: học kỳ I 18 tuần, học kỳ II 17 tuần.
+- Bấm vào từng ngày để đánh dấu **Nghỉ** (T2–T6) hoặc **Học bù** (T7, CN); nút "Nghỉ cả tuần" bỏ cả tuần. Tuần không còn ngày học thì không được đánh số.
+- Màn hình chấm lọc theo tuần rồi chọn ngày (T2–CN). Chưa có lịch thì tự dùng lại ô chọn ngày cũ.
+- API: `GET /api/calendar`, `PUT /api/calendar/year`, `DELETE /api/calendar/year/:id`, `PUT /api/calendar/days`.
 
 ## File SQL
 
@@ -49,6 +56,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 | `schema.sql` | Dựng database mới |
 | `03_save_roster_function.sql` | Dựng database mới (hàm lưu danh sách tổ trong một giao dịch) |
 | `04_tieu_chi.sql` | Chỉ cần với database cũ tạo trước khi có bảng `criteria` (bộ đề mục dùng chung) |
+| `05_lich_nam_hoc.sql` | Chỉ cần với database cũ tạo trước khi có lịch năm học (bảng `school_years`, `calendar_days`, hàm `graded_dates`) |
 | `00_kiem_tra.sql` | Chỉ đọc: kiểm tra cấu trúc database đang chạy |
 | `01_unique_eval_per_day.sql`, `02_bat_rls.sql` | Chỉ cần với database cũ tạo trước khi có `schema.sql` |
 

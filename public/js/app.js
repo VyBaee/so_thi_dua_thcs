@@ -2,6 +2,7 @@ import { loadState, syncRosterFromServer, syncCriteriaFromServer } from './confi
 import { escapeHtml } from './renderer.js';
 import { bindGlobalActions } from './actions.js';
 import { openSheet, setDbStatus, showTableMessage } from './sheet.js';
+import { setupWeekPicker } from './weekPicker.js';
 
 export let appState = loadState();
 
@@ -27,7 +28,9 @@ async function loadRoster() {
     await openSheet(appState);
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
+    // Chọn tuần/ngày trước để lần mở bảng đầu tiên đã đúng ngày
+    await setupWeekPicker(appState);
     bindGlobalActions(appState);
     loadRoster();
 });

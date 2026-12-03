@@ -3,6 +3,7 @@ import { persistState, rosterStatus } from './config.js';
 import { apiFetch } from './api.js';
 import { renderActiveGroupMatrix, escapeHtml } from './renderer.js';
 import * as drafts from './drafts.js';
+import { setWeekPickerDisabled } from './weekPicker.js';
 
 // saved*: dữ liệu đang có trong DB. expected*: dữ liệu DB mà người chấm đã dựa vào khi sửa.
 let current = null; // { key, savedContent, savedSignature, savedNote, expected, expectedNote }
@@ -55,6 +56,7 @@ export function setSaving(saving) {
     ['recordDate', 'groupSelectorDesktop'].forEach(id => {
         document.getElementById(id).disabled = saving;
     });
+    setWeekPickerDisabled(saving);
     document.getElementById('matrixTable').inert = saving;
 }
 

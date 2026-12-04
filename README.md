@@ -36,8 +36,8 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 ## Cấu trúc thư mục
 
 - `server.js`: khởi động server, các màn hình
-- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), lịch năm học (`calendarRoutes`), đăng nhập (`authRoutes`)
-- `services/`: nghiệp vụ tách khỏi route (bộ đề mục, lịch năm học)
+- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), lịch năm học (`calendarRoutes`), tổng kết tuần (`summaryRoutes`), đăng nhập (`authRoutes`)
+- `services/`: nghiệp vụ tách khỏi route (bộ đề mục, lịch năm học, dữ liệu tổng kết tuần)
 - `middleware/`, `config/`, `validation/`: xác thực, cấu hình, kiểm tra dữ liệu vào
 - `views/`: giao diện EJS. `public/js/`: mã chạy trên trình duyệt
 - `supabase/`: file SQL (xem bên dưới)
@@ -48,6 +48,13 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 - Bấm vào từng ngày để đánh dấu **Nghỉ** (T2–T6) hoặc **Học bù** (T7, CN); nút "Nghỉ cả tuần" bỏ cả tuần. Tuần không còn ngày học thì không được đánh số.
 - Màn hình chấm lọc theo tuần rồi chọn ngày (T2–CN). Chưa có lịch thì tự dùng lại ô chọn ngày cũ.
 - API: `GET /api/calendar`, `PUT /api/calendar/year`, `DELETE /api/calendar/year/:id`, `PUT /api/calendar/days`.
+
+## Tổng kết tuần
+
+- Trang `/summary` (admin và giáo viên): chọn tuần trong lịch năm học, xem xếp hạng 4 tổ và từng học sinh theo ngày T2–CN.
+- Điểm trừ tuần của học sinh = cộng điểm trừ các ngày đã chấm trong tuần, xếp loại theo thang của ngày (Tốt, Khá, Trung bình...). Ô trống là ngày chưa chấm; ngày nghỉ được tô xám.
+- Xếp hạng tổ theo điểm trừ trung bình trên mỗi lượt chấm (học sinh × ngày), thấp hơn là tốt hơn, tính theo tổ lúc chấm. So với tuần trước cũng theo trung bình này.
+- Nút "Xuất Excel" tạo file `.xlsx` đã định dạng. API: `GET /api/summary/week?from=YYYY-MM-DD&to=YYYY-MM-DD` (tối đa 7 ngày).
 
 ## File SQL
 

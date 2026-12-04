@@ -75,15 +75,8 @@ export function parseCommaScores(rawInput) {
     return { parsedScores, netDelta, hasPenaltyScore };
 }
 
-// Tính xếp loại chữ cho từng thành viên
-export function evaluateMember(member, criteria) {
-    const minusCount = criteria.minus.filter(c => member.minusChecked?.[c.id]).length;
-    const plusCount = criteria.plus.filter(c => member.plusChecked?.[c.id]).length;
-    const { parsedScores, netDelta, hasPenaltyScore } = parseCommaScores(member.scoreNumber);
-
-    const finalScore = Math.max(0, minusCount - plusCount + netDelta);
-    const hasAnyPenalty = minusCount > 0 || hasPenaltyScore;
-
+// Thang xếp loại: dùng cho cả điểm trừ của một ngày lẫn tổng điểm trừ của một tuần
+export function rankFromScore(finalScore, hasAnyPenalty) {
     let rank = 'Kém';
     let badgeClass = 'bg-red-800 text-white border-red-950';
 
@@ -100,6 +93,19 @@ export function evaluateMember(member, criteria) {
     } else if (finalScore <= 8) {
         rank = 'Yếu'; badgeClass = 'bg-rose-600 text-white border-rose-700';
     }
+    return { rank, badgeClass };
+}
+
+// Tính xếp loại chữ cho từng thành viên
+export function evaluateMember(member, criteria) {
+    const minusCount = criteria.minus.filter(c => member.minusChecked?.[c.id]).length;
+    const plusCount = criteria.plus.filter(c => member.plusChecked?.[c.id]).length;
+    const { parsedScores, netDelta, hasPenaltyScore } = parseCommaScores(member.scoreNumber);
+
+    const finalScore = Math.max(0, minusCount - plusCount + netDelta);
+    const hasAnyPenalty = minusCount > 0 || hasPenaltyScore;
+
+    const { rank, badgeClass } = rankFromScore(finalScore, hasAnyPenalty);
 
     return { rank, badgeClass, finalScore, parsedScores, numberNetDelta: netDelta };
 }

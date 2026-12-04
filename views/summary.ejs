@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <%- include('partials/head') %>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-100">
+    <%- include('partials/header') %>
+
+    <div class="bg-white border-b border-slate-200 px-3 sm:px-6 py-3">
+        <div class="max-w-[1400px] mx-auto flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 class="text-base sm:text-lg font-bold text-navy-900">Tổng kết tuần</h2>
+                <p class="text-xs text-slate-500">Điểm trừ tuần = cộng điểm trừ các ngày đã chấm, xếp loại theo thang của ngày. Ô trống là ngày chưa chấm.</p>
+            </div>
+            <div class="flex flex-wrap items-end gap-2">
+                <div>
+                    <label for="weekSelect" class="block text-xs font-semibold text-slate-600 mb-1">Tuần</label>
+                    <select id="weekSelect" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white cursor-pointer"></select>
+                </div>
+                <button type="button" id="btnExportWeek" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-4 py-2 rounded-lg transition cursor-pointer disabled:opacity-50">Xuất Excel</button>
+            </div>
+        </div>
+    </div>
+
+    <main class="flex-1 max-w-[1400px] w-full mx-auto px-3 sm:px-6 py-5 space-y-4">
+        <div id="summaryMessage" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-lg px-4 py-3"></div>
+
+        <section class="bg-white rounded-xl border border-slate-300 p-4">
+            <h3 class="text-sm font-bold text-navy-900 mb-2">Xếp hạng các tổ</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 text-xs">
+                            <th class="px-3 py-2 text-left">Hạng</th>
+                            <th class="px-3 py-2 text-left">Tổ</th>
+                            <th class="px-3 py-2 text-center">Số lượt chấm</th>
+                            <th class="px-3 py-2 text-center">Điểm trừ TB / lượt</th>
+                            <th class="px-3 py-2 text-center">So tuần trước</th>
+                        </tr>
+                    </thead>
+                    <tbody id="groupRows"></tbody>
+                </table>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-2">Điểm trừ trung bình càng thấp thì tổ càng tốt. Tính theo tổ lúc chấm.</p>
+        </section>
+
+        <section class="bg-white rounded-xl border border-slate-300 p-4">
+            <h3 class="text-sm font-bold text-navy-900 mb-2">Từng học sinh</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead id="studentHead"></thead>
+                    <tbody id="studentRows"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <%- include('partials/modals') %>
+
+    <script type="module" src="/js/summaryPage.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import { toEntry } from './drafts.js';
 import { findInvalidScores } from './evaluator.js';
 import { showToast } from './actions.js';
 import { buildGroupWorkbook } from './excelSheet.js';
+import { loadExcelJS, downloadWorkbook } from './excelLoader.js';
 
 export async function saveCurrentGroupToDB(appState) {
     const sheet = getSheet();
@@ -77,32 +78,6 @@ export async function saveCurrentGroupToDB(appState) {
     }
 }
 
-const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-let exceljsPromise = null;
-
-// Chỉ tải thư viện Excel khi lần đầu bấm xuất, để trang chấm không chậm đi
-function loadExcelJS() {
-    if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
-    if (!exceljsPromise) {
-        exceljsPromise = new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = EXCELJS_URL;
-            script.async = true;
-            script.onload = () => (window.ExcelJS
-                ? resolve(window.ExcelJS)
-                : reject(new Error('Thư viện Excel không khởi động được.')));
-            script.onerror = () => {
-                exceljsPromise = null; // cho phép thử lại
-                script.remove();
-                reject(new Error('Không tải được thư viện xuất Excel. Hãy kiểm tra kết nối mạng.'));
-            };
-            document.head.appendChild(script);
-        });
-    }
-    return exceljsPromise;
-}
-
 export async function exportCurrentGroupExcel(appState) {
     const group = appState.groups[appState.activeGroupIndex];
     if (group.members.length === 0) {
@@ -118,16 +93,7 @@ export async function exportCurrentGroupExcel(appState) {
     try {
         const ExcelJS = await loadExcelJS();
         const workbook = buildGroupWorkbook(ExcelJS, { group, criteria: appState.criteria, date, note });
-        const buffer = await workbook.xlsx.writeBuffer();
-
-        const url = URL.createObjectURL(new Blob([buffer], { type: XLSX_MIME }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `So_Thi_Dua_${group.name.replace(/\s+/g, '_')}_${date}.xlsx`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        await downloadWorkbook(workbook, `So_Thi_Dua_${group.name.replace(/\s+/g, '_')}_${date}.xlsx`);
 
         showToast(`Đã xuất file Excel cho ${group.name}!`, '📊');
     } catch (err) {

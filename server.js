@@ -10,6 +10,7 @@ const rosterRoutes = require('./routes/rosterRoutes');
 const evaluationRoutes = require('./routes/evaluationRoutes');
 const criteriaRoutes = require('./routes/criteriaRoutes');
 const calendarRoutes = require('./routes/calendarRoutes');
+const summaryRoutes = require('./routes/summaryRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -41,6 +42,10 @@ app.get('/roster', requireAuth, requireRoles('admin', 'teacher'), (req, res) => 
 });
 
 // Màn hình: Lịch năm học (chỉ Admin)
+app.get('/summary', requireAuth, requireRoles('admin', 'teacher'), (req, res) => {
+    res.render('summary', { activePage: 'summary' });
+});
+
 app.get('/calendar', requireAuth, requireRoles('admin'), (req, res) => {
     res.render('calendar', { activePage: 'calendar' });
 });
@@ -98,6 +103,7 @@ app.use('/api/roster', rosterRoutes);
 app.use('/api/evaluations', evaluationRoutes);
 app.use('/api/criteria', criteriaRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/summary', summaryRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server đang chạy tại: http://localhost:${PORT}`);

@@ -36,7 +36,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 ## Cấu trúc thư mục
 
 - `server.js`: khởi động server, các màn hình
-- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), lịch năm học (`calendarRoutes`), tổng kết tuần (`summaryRoutes`), đăng nhập (`authRoutes`)
+- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), lịch năm học (`calendarRoutes`), tổng kết tuần và kỳ (`summaryRoutes`), hạnh kiểm đã chốt (`conductRoutes`), đăng nhập (`authRoutes`)
 - `services/`: nghiệp vụ tách khỏi route (bộ đề mục, lịch năm học, dữ liệu tổng kết tuần)
 - `middleware/`, `config/`, `validation/`: xác thực, cấu hình, kiểm tra dữ liệu vào
 - `views/`: giao diện EJS. `public/js/`: mã chạy trên trình duyệt
@@ -56,6 +56,13 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 - Xếp hạng tổ theo điểm trừ trung bình trên mỗi lượt chấm (học sinh × ngày), thấp hơn là tốt hơn, tính theo tổ lúc chấm. So với tuần trước cũng theo trung bình này.
 - Nút "Xuất Excel" tạo file `.xlsx` đã định dạng. API: `GET /api/summary/week?from=YYYY-MM-DD&to=YYYY-MM-DD` (tối đa 7 ngày).
 
+## Hạnh kiểm học kỳ và cả năm
+
+- Trang `/conduct` (admin và giáo viên): chọn năm học và kỳ (Học kỳ I, Học kỳ II, Cả năm). Học kỳ hiện từng tuần, cả năm hiện hai học kỳ.
+- Gợi ý hạnh kiểm = cộng điểm trừ mọi ngày đã chấm trong kỳ (cả năm = hai học kỳ) rồi áp thang xếp loại 7 bậc. Quy tắc nằm trong một hàm duy nhất `suggestConduct` (`public/js/periodSummary.js`) để dễ đổi.
+- Cột "Hạnh kiểm chốt": giáo viên chọn hạnh kiểm và ghi chú rồi bấm "Lưu hạnh kiểm" (lưu ở bảng `conduct_results`). Nút "Điền theo gợi ý" chỉ điền ô còn trống. Gợi ý luôn tính lại từ bản chấm; ô đã chốt khác gợi ý được đánh dấu "khác gợi ý".
+- API: `GET /api/summary/period?from&to` (tối đa 400 ngày), `GET` và `PUT /api/conduct`.
+
 ## File SQL
 
 | File | Dùng khi |
@@ -64,6 +71,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 | `03_save_roster_function.sql` | Dựng database mới (hàm lưu danh sách tổ trong một giao dịch) |
 | `04_tieu_chi.sql` | Chỉ cần với database cũ tạo trước khi có bảng `criteria` (bộ đề mục dùng chung) |
 | `05_lich_nam_hoc.sql` | Chỉ cần với database cũ tạo trước khi có lịch năm học (bảng `school_years`, `calendar_days`, hàm `graded_dates`) |
+| `06_hanh_kiem.sql` | Chỉ cần với database cũ tạo trước khi có hạnh kiểm đã chốt (bảng `conduct_results`) |
 | `00_kiem_tra.sql` | Chỉ đọc: kiểm tra cấu trúc database đang chạy |
 | `01_unique_eval_per_day.sql`, `02_bat_rls.sql` | Chỉ cần với database cũ tạo trước khi có `schema.sql` |
 

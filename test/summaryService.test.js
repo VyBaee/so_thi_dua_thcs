@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getWeekData } = require('../services/summaryService');
+const { getWeekData, getPeriodData } = require('../services/summaryService');
 
 // Database giả: evaluations có hỗ trợ gte/lte/order/range, students và groups chỉ cần select/order
 function fakeDb({ evaluations = [], students = [], groups = [] } = {}) {
@@ -69,4 +69,13 @@ test('khoảng ngày sai thì trả 400', async () => {
 test('lỗi database thì ném lỗi để route trả 500', async () => {
     const db = { from: () => { const b = { select: () => b, gte: () => b, lte: () => b, order: () => b, range: () => b, then: r => r({ data: null, error: new Error('hỏng') }) }; return b; } };
     await assert.rejects(() => getWeekData(db, { from: '2026-09-07', to: '2026-09-13' }), /hỏng/);
+});
+
+test('getPeriodData nhận khoảng đến một năm học nhưng không quá 400 ngày', async () => {
+    const evaluations = [row('2026-09-07', 'a'), row('2027-05-09', 'a')];
+    const ok = await getPeriodData(fakeDb({ evaluations }), { from: '2026-09-07', to: '2027-05-09' });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.records.length, 2);
+    assert.equal((await getPeriodData(fakeDb(), { from: '2026-01-01', to: '2027-03-01' })).status, 400);
+    assert.equal((await getWeekData(fakeDb(), { from: '2026-09-07', to: '2027-05-09' })).status, 400);
 });

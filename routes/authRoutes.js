@@ -10,6 +10,9 @@ router.post('/login', async (req, res) => {
 
     try {
         const { data, error } = await createAuthClient().auth.signInWithPassword({ email, password });
+        if (error?.code === 'user_banned' || /banned/i.test(error?.message || '')) {
+            return res.status(403).json({ success: false, message: 'Tài khoản đã bị khóa. Hãy liên hệ giáo viên.' });
+        }
         if (error || !data?.session) {
             return res.status(401).json({ success: false, message: 'Sai email hoặc mật khẩu.' });
         }

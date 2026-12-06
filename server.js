@@ -12,6 +12,7 @@ const criteriaRoutes = require('./routes/criteriaRoutes');
 const calendarRoutes = require('./routes/calendarRoutes');
 const summaryRoutes = require('./routes/summaryRoutes');
 const conductRoutes = require('./routes/conductRoutes');
+const accountRoutes = require('./routes/accountRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -49,6 +50,10 @@ app.get('/summary', requireAuth, requireRoles('admin', 'teacher'), (req, res) =>
 
 app.get('/conduct', requireAuth, requireRoles('admin', 'teacher'), (req, res) => {
     res.render('conduct', { activePage: 'conduct' });
+});
+
+app.get('/accounts', requireAuth, requireRoles('admin'), (req, res) => {
+    res.render('accounts', { activePage: 'accounts' });
 });
 
 app.get('/calendar', requireAuth, requireRoles('admin'), (req, res) => {
@@ -110,6 +115,7 @@ app.use('/api/criteria', criteriaRoutes);
 app.use('/api/calendar', calendarRoutes);
 app.use('/api/summary', summaryRoutes);
 app.use('/api/conduct', conductRoutes);
+app.use('/api/accounts', accountRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server đang chạy tại: http://localhost:${PORT}`);

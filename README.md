@@ -36,7 +36,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 ## Cấu trúc thư mục
 
 - `server.js`: khởi động server, các màn hình
-- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), lịch năm học (`calendarRoutes`), tổng kết tuần và kỳ (`summaryRoutes`), hạnh kiểm đã chốt (`conductRoutes`), đăng nhập (`authRoutes`)
+- `routes/`: API chấm điểm (`evaluationRoutes`), danh sách tổ (`rosterRoutes`), bộ đề mục (`criteriaRoutes`), lịch năm học (`calendarRoutes`), tổng kết tuần và kỳ (`summaryRoutes`), hạnh kiểm đã chốt (`conductRoutes`), tài khoản học sinh (`accountRoutes`), đăng nhập (`authRoutes`)
 - `services/`: nghiệp vụ tách khỏi route (bộ đề mục, lịch năm học, dữ liệu tổng kết tuần)
 - `middleware/`, `config/`, `validation/`: xác thực, cấu hình, kiểm tra dữ liệu vào
 - `views/`: giao diện EJS. `public/js/`: mã chạy trên trình duyệt
@@ -62,6 +62,14 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 - Gợi ý hạnh kiểm = cộng điểm trừ mọi ngày đã chấm trong kỳ (cả năm = hai học kỳ) rồi áp thang xếp loại 7 bậc. Quy tắc nằm trong một hàm duy nhất `suggestConduct` (`public/js/periodSummary.js`) để dễ đổi.
 - Cột "Hạnh kiểm chốt": giáo viên chọn hạnh kiểm và ghi chú rồi bấm "Lưu hạnh kiểm" (lưu ở bảng `conduct_results`). Nút "Điền theo gợi ý" chỉ điền ô còn trống. Gợi ý luôn tính lại từ bản chấm; ô đã chốt khác gợi ý được đánh dấu "khác gợi ý".
 - API: `GET /api/summary/period?from&to` (tối đa 400 ngày), `GET` và `PUT /api/conduct`.
+
+## Tài khoản học sinh
+
+- Trang `/accounts` (chỉ admin): tạo tài khoản đăng nhập cho học sinh (từng em hoặc hàng loạt), đặt lại mật khẩu, khóa và mở khóa.
+- Email nội bộ dạng `hs001@lop.local`, số thứ tự tự tăng. Đổi tên miền bằng biến `STUDENT_EMAIL_DOMAIN` trong `.env` nếu Supabase Auth không nhận `lop.local`.
+- Mật khẩu tạm (10 ký tự, bỏ ký tự dễ nhầm) chỉ hiện một lần sau khi tạo hoặc đặt lại; máy chủ không lưu. Trang có nút tải Excel danh sách vừa cấp để in và phát.
+- Khóa tài khoản: không đăng nhập được và phiên đang mở bị ngắt ở lần tải trang kế tiếp. Chỉ thao tác trên hồ sơ vai trò `student`, không đụng tới admin hay giáo viên.
+- API (đều chỉ admin): `GET /api/accounts`, `POST /api/accounts`, `POST /api/accounts/:studentId/reset`, `POST /api/accounts/:studentId/lock`. Không cần file SQL mới.
 
 ## File SQL
 

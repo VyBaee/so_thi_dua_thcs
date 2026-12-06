@@ -1,7 +1,8 @@
 // Dữ liệu thô cho trang Tổng kết tuần: bản chấm trong khoảng ngày, học sinh và tổ.
 // Việc tính tổng kết nằm ở public/js/weekSummary.js để trình duyệt và kiểm thử dùng chung.
 const PAGE_SIZE = 1000; // PostgREST trả tối đa 1000 dòng mỗi lần
-const MAX_RANGE_DAYS = 7;
+const MAX_WEEK_DAYS = 7;
+const MAX_PERIOD_DAYS = 400; // một năm học
 
 const fail = (status, message) => ({ status, body: { success: false, message } });
 
@@ -32,10 +33,10 @@ async function fetchEvaluations(db, from, to) {
     }
 }
 
-async function getWeekData(db, query) {
+async function getRangeData(db, query, maxDays) {
     const { from, to } = query || {};
-    if (!isIsoDate(from) || !isIsoDate(to) || to < from || daysBetween(from, to) >= MAX_RANGE_DAYS) {
-        return fail(400, 'Cần khoảng ngày hợp lệ (from, to dạng YYYY-MM-DD, tối đa 7 ngày).');
+    if (!isIsoDate(from) || !isIsoDate(to) || to < from || daysBetween(from, to) >= maxDays) {
+        return fail(400, `Cần khoảng ngày hợp lệ (from, to dạng YYYY-MM-DD, tối đa ${maxDays} ngày).`);
     }
 
     const [rows, studentsResult, groupsResult] = await Promise.all([
@@ -68,4 +69,7 @@ async function getWeekData(db, query) {
     };
 }
 
-module.exports = { getWeekData };
+const getWeekData = (db, query) => getRangeData(db, query, MAX_WEEK_DAYS);
+const getPeriodData = (db, query) => getRangeData(db, query, MAX_PERIOD_DAYS);
+
+module.exports = { getWeekData, getPeriodData };

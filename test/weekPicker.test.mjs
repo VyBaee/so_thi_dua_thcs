@@ -65,7 +65,9 @@ test('bấm một nút ngày thì ô ngày nhận giá trị mới và phát s�
     let changed = null;
     dom.recordDate.addEventListener('change', () => { changed = dom.recordDate.value; });
 
-    const target = addDays(today, 1) > addDays(today, 0) ? dom.dayChips.innerHTML.match(/data-chip-date="([^"]+)"/g)[0].match(/"([^"]+)"/)[1] : '';
+    // Chọn một nút khác ngày đang mở (ngày đang mở là hôm nay, bấm lại sẽ không đổi gì)
+    const chips = [...dom.dayChips.innerHTML.matchAll(/data-chip-date="([^"]+)"/g)].map(m => m[1]);
+    const target = chips.find(d => d !== today);
     const fakeEvent = { target: { closest: () => ({ dataset: { chipDate: target } }) } };
     dom.dayChips.listeners.click[0](fakeEvent);
 

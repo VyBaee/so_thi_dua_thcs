@@ -4,8 +4,8 @@ const { supabaseAdmin } = require('../config/supabase');
 const { requireAuth, requireRoles } = require('../middleware/authMiddleware');
 const service = require('../services/calendarService');
 
-const readAccess = [requireAuth, requireRoles('admin', 'teacher')];
-const editAccess = [requireAuth, requireRoles('admin')]; // chỉ admin sửa lịch năm học
+const readAccess = [requireAuth, requireRoles('admin', 'teacher', 'student')];
+const editAccess = [requireAuth, requireRoles('admin', 'teacher')]; // admin và giáo viên sửa lịch năm học
 
 function handle(action, failMessage) {
     return async (req, res) => {

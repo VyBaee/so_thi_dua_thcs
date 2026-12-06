@@ -34,8 +34,7 @@ router.post('/login', async (req, res) => {
         res.clearCookie('admin_pov_role', { path: '/' });
         res.clearCookie('admin_pov_student_id', { path: '/' });
 
-        const redirectUrl = profile.role === 'student' ? '/student' : '/';
-        return res.json({ success: true, redirectUrl });
+        return res.json({ success: true, redirectUrl: '/' });
     } catch (err) {
         return res.status(500).json({ success: false, message: 'Lỗi kết nối Supabase Auth.' });
     }
@@ -55,35 +54,14 @@ router.post('/switch-pov', requireAuth, async (req, res) => {
         return res.status(403).json({ success: false, message: 'Chỉ Admin mới có quyền đổi POV.' });
     }
 
-    const { targetRole, sampleStudentId } = req.body;
+    const { targetRole } = req.body;
     if (!['admin', 'teacher', 'student'].includes(targetRole)) {
         return res.status(400).json({ success: false, message: 'Role không hợp lệ.' });
     }
 
     res.cookie('admin_pov_role', targetRole, cookieOptions());
-
-    let studentIdToUse = sampleStudentId || null;
-    // Nếu chọn POV student mà chưa chỉ định học sinh cụ thể, lấy học sinh đầu tiên đang active để xem thử
-    if (targetRole === 'student' && !studentIdToUse) {
-        const { data: firstStudent } = await supabaseAdmin
-            .from('students')
-            .select('id')
-            .eq('is_active', true)
-            .order('group_id', { ascending: true })
-            .order('position', { ascending: true })
-            .limit(1)
-            .single();
-        studentIdToUse = firstStudent?.id || null;
-    }
-
-    if (studentIdToUse) {
-        res.cookie('admin_pov_student_id', studentIdToUse, cookieOptions());
-    } else {
-        res.clearCookie('admin_pov_student_id');
-    }
-
-    const redirectUrl = targetRole === 'student' ? '/student' : '/';
-    res.json({ success: true, redirectUrl });
+    res.clearCookie('admin_pov_student_id', { path: '/' });
+    res.json({ success: true, redirectUrl: '/' });
 });
 
 module.exports = router;

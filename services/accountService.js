@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { isUuid } = require('../validation/conductInput');
 
-const EMAIL_DOMAIN = (process.env.STUDENT_EMAIL_DOMAIN || 'lop.local').trim().toLowerCase();
+const EMAIL_DOMAIN = (process.env.STUDENT_EMAIL_DOMAIN || 'thcs.edu.vn').trim().toLowerCase();
 const PASSWORD_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // bỏ ký tự dễ nhầm: 0 O 1 l I
 const PASSWORD_LENGTH = 10;
 const LOCK_DURATION = '876000h'; // khoảng 100 năm
@@ -17,9 +17,11 @@ function generatePassword() {
     return out;
 }
 
-const emailFor = number => `hs${String(number).padStart(3, '0')}@${EMAIL_DOMAIN}`;
-const numberOf = email => {
-    const match = new RegExp(`^hs(\\d+)@${EMAIL_DOMAIN.replace(/\./g, '\\.')}$`).exec(String(email || '').toLowerCase());
+// Email nội bộ: hs001@thcs.edu.vn (học sinh), gv001@thcs.edu.vn (giáo viên)
+const emailFor = (number, prefix = 'hs') => `${prefix}${String(number).padStart(3, '0')}@${EMAIL_DOMAIN}`;
+// Số thứ tự đã dùng, không phân biệt tên miền, để tài khoản cũ (vd hs001@lop.local) không bị trùng số
+const numberOf = (email, prefix = 'hs') => {
+    const match = new RegExp(`^${prefix}(\\d+)@`).exec(String(email || '').toLowerCase());
     return match ? Number(match[1]) : 0;
 };
 
@@ -47,13 +49,14 @@ async function studentProfile(db, studentId) {
 async function listAccounts(db) {
     const [students, groups, profiles, users] = await Promise.all([
         db.from('students').select('id, full_name, group_id, position, is_active').order('group_id', { ascending: true }).order('position', { ascending: true }),
-        db.from('groups').select('id, name'),
+        db.from('groups').select('id, name, leader_student_id'),
         db.from('profiles').select('id, email, role, student_id').eq('role', 'student'),
         listAuthUsers(db)
     ]);
     for (const r of [students, groups, profiles]) if (r.error) throw r.error;
 
     const groupName = new Map(groups.data.map(g => [g.id, g.name]));
+    const leaderOf = new Map(groups.data.map(g => [g.id, g.leader_student_id]));
     const authById = new Map(users.map(u => [u.id, u]));
     const profileByStudent = new Map(profiles.data.filter(p => p.student_id).map(p => [p.student_id, p]));
 
@@ -62,6 +65,7 @@ async function listAccounts(db) {
         body: {
             success: true,
             emailDomain: EMAIL_DOMAIN,
+            groups: groups.data.map(g => ({ id: g.id, name: g.name })),
             students: students.data.map(s => {
                 const profile = profileByStudent.get(s.id);
                 return {
@@ -70,6 +74,7 @@ async function listAccounts(db) {
                     groupId: s.group_id,
                     groupName: groupName.get(s.group_id) || '',
                     active: s.is_active !== false,
+                    isLeader: leaderOf.get(s.group_id) === s.id, // chỉ tính khi học sinh vẫn ở đúng tổ đó
                     account: profile ? { email: profile.email, locked: isLocked(authById.get(profile.id)) } : null
                 };
             })
@@ -77,14 +82,39 @@ async function listAccounts(db) {
     };
 }
 
-async function nextNumber(db) {
+async function nextNumber(db, prefix) {
     const { data, error } = await db.from('profiles').select('email');
     if (error) throw error;
-    return data.reduce((max, p) => Math.max(max, numberOf(p.email)), 0) + 1;
+    return data.reduce((max, p) => Math.max(max, numberOf(p.email, prefix)), 0) + 1;
 }
 
 const isDuplicateEmail = error =>
     error && (error.status === 422 || /already|registered|exists|duplicate/i.test(error.message || ''));
+
+// Tạo tài khoản đăng nhập + hồ sơ. Lỗi giữa chừng thì xóa tài khoản đăng nhập vừa tạo.
+async function createAuthAccount(db, { prefix, fullName, role, studentId = null }, makePassword) {
+    const password = makePassword();
+    let number = await nextNumber(db, prefix);
+
+    for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++, number++) {
+        const email = emailFor(number, prefix);
+        const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
+        if (error) {
+            if (isDuplicateEmail(error)) continue; // số này đã bị người khác lấy, thử số kế tiếp
+            throw error;
+        }
+
+        const { error: profileError } = await db.from('profiles').insert({
+            id: data.user.id, email, full_name: fullName, role, student_id: studentId
+        });
+        if (profileError) {
+            await db.auth.admin.deleteUser(data.user.id);
+            throw profileError;
+        }
+        return { status: 200, body: { success: true, email, password } };
+    }
+    return fail(409, 'Không tìm được email trống cho tài khoản mới. Hãy thử lại.');
+}
 
 async function createAccount(db, body, makePassword = generatePassword) {
     const studentId = body?.studentId;
@@ -98,32 +128,44 @@ async function createAccount(db, body, makePassword = generatePassword) {
     if (student.is_active === false) return fail(409, 'Học sinh này đã nghỉ, không tạo tài khoản.');
     if (await studentProfile(db, studentId)) return fail(409, 'Học sinh này đã có tài khoản.');
 
-    const password = makePassword();
-    let number = await nextNumber(db);
-
-    for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++, number++) {
-        const email = emailFor(number);
-        const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
-        if (error) {
-            if (isDuplicateEmail(error)) continue; // số này đã bị người khác lấy, thử số kế tiếp
-            throw error;
-        }
-
-        const { error: profileError } = await db.from('profiles').insert({
-            id: data.user.id,
-            email,
-            full_name: student.full_name,
-            role: 'student',
-            student_id: studentId
-        });
-        if (profileError) {
-            await db.auth.admin.deleteUser(data.user.id); // không để lại tài khoản đăng nhập mà không có hồ sơ
-            throw profileError;
-        }
-        return { status: 200, body: { success: true, email, password } };
-    }
-    return fail(409, 'Không tìm được email trống cho tài khoản mới. Hãy thử lại.');
+    return createAuthAccount(db, { prefix: 'hs', fullName: student.full_name, role: 'student', studentId }, makePassword);
 }
+
+// ----- Tài khoản giáo viên: chỉ admin gọi (route chặn) -----
+
+async function createTeacherAccount(db, body, makePassword = generatePassword) {
+    const fullName = typeof body?.fullName === 'string' ? body.fullName.trim().replace(/\s+/g, ' ') : '';
+    if (!fullName || fullName.length > 100) return fail(400, 'Họ tên giáo viên phải có từ 1 đến 100 ký tự.');
+    return createAuthAccount(db, { prefix: 'gv', fullName, role: 'teacher' }, makePassword);
+}
+
+async function listTeachers(db) {
+    const [profiles, users] = await Promise.all([
+        db.from('profiles').select('id, email, full_name, role'),
+        listAuthUsers(db)
+    ]);
+    if (profiles.error) throw profiles.error;
+    const authById = new Map(users.map(u => [u.id, u]));
+    return {
+        status: 200,
+        body: {
+            success: true,
+            teachers: profiles.data
+                .filter(p => p.role === 'teacher')
+                .map(p => ({ id: p.id, name: p.full_name, email: p.email, locked: isLocked(authById.get(p.id)) }))
+        }
+    };
+}
+
+async function findTeacher(db, profileId) {
+    if (!isUuid(profileId)) return { error: fail(400, 'Giáo viên không hợp lệ.') };
+    const { data, error } = await db.from('profiles').select('id, email, role').eq('id', profileId);
+    if (error) throw error;
+    const profile = data.find(p => p.role === 'teacher'); // không động vào admin, học sinh hay phụ huynh
+    return profile ? { profile } : { error: fail(404, 'Không tìm thấy tài khoản giáo viên.') };
+}
+
+// ----- Học sinh -----
 
 async function findStudentAccount(db, studentId) {
     if (!isUuid(studentId)) return { error: fail(400, 'Học sinh không hợp lệ.') };
@@ -132,24 +174,52 @@ async function findStudentAccount(db, studentId) {
     return { profile };
 }
 
-async function resetPassword(db, studentId, makePassword = generatePassword) {
-    const { profile, error } = await findStudentAccount(db, studentId);
-    if (error) return error;
-
+async function resetWith(db, found, makePassword) {
+    if (found.error) return found.error;
     const password = makePassword();
-    const { error: updateError } = await db.auth.admin.updateUserById(profile.id, { password });
-    if (updateError) throw updateError;
-    return { status: 200, body: { success: true, email: profile.email, password } };
+    const { error } = await db.auth.admin.updateUserById(found.profile.id, { password });
+    if (error) throw error;
+    return { status: 200, body: { success: true, email: found.profile.email, password } };
 }
 
-async function setLocked(db, studentId, locked) {
+async function lockWith(db, found, locked) {
     if (typeof locked !== 'boolean') return fail(400, 'Cần chỉ rõ khóa hay mở khóa.');
-    const { profile, error } = await findStudentAccount(db, studentId);
-    if (error) return error;
-
-    const { error: updateError } = await db.auth.admin.updateUserById(profile.id, { ban_duration: locked ? LOCK_DURATION : 'none' });
-    if (updateError) throw updateError;
+    if (found.error) return found.error;
+    const { error } = await db.auth.admin.updateUserById(found.profile.id, { ban_duration: locked ? LOCK_DURATION : 'none' });
+    if (error) throw error;
     return { status: 200, body: { success: true, locked } };
 }
 
-module.exports = { listAccounts, createAccount, resetPassword, setLocked, generatePassword, emailFor, numberOf };
+const resetPassword = async (db, studentId, makePassword = generatePassword) => resetWith(db, await findStudentAccount(db, studentId), makePassword);
+const setLocked = async (db, studentId, locked) => lockWith(db, await findStudentAccount(db, studentId), locked);
+const resetTeacherPassword = async (db, profileId, makePassword = generatePassword) => resetWith(db, await findTeacher(db, profileId), makePassword);
+const setTeacherLocked = async (db, profileId, locked) => lockWith(db, await findTeacher(db, profileId), locked);
+
+// ----- Tổ trưởng -----
+
+// studentId null: bỏ tổ trưởng của tổ. Đặt người mới thì thay người cũ (mỗi tổ một tổ trưởng).
+async function setGroupLeader(db, body) {
+    const groupId = Number(body?.groupId);
+    if (!Number.isInteger(groupId)) return fail(400, 'Tổ không hợp lệ.');
+    const studentId = body?.studentId ?? null;
+
+    if (studentId !== null) {
+        if (!isUuid(studentId)) return fail(400, 'Học sinh không hợp lệ.');
+        const { data, error } = await db.from('students').select('id, group_id, is_active').eq('id', studentId);
+        if (error) throw error;
+        const student = data[0];
+        if (!student) return fail(404, 'Không tìm thấy học sinh.');
+        if (student.is_active === false) return fail(409, 'Học sinh này đã nghỉ, không làm tổ trưởng được.');
+        if (student.group_id !== groupId) return fail(409, 'Học sinh không thuộc tổ này.');
+    }
+
+    const { error } = await db.from('groups').update({ leader_student_id: studentId }).eq('id', groupId);
+    if (error) throw error;
+    return { status: 200, body: { success: true, groupId, studentId } };
+}
+
+module.exports = {
+    listAccounts, createAccount, resetPassword, setLocked,
+    createTeacherAccount, listTeachers, resetTeacherPassword, setTeacherLocked,
+    setGroupLeader, generatePassword, emailFor, numberOf
+};

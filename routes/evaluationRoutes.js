@@ -43,7 +43,7 @@ function toRecord(row) {
 }
 
 // Tải điểm đã lưu của các học sinh đang thuộc tổ, theo ngày
-router.get('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
+router.get('/', requireAuth, requireRoles('admin', 'teacher', 'student'), async (req, res) => {
     const query = parseSheetQuery(req.query);
     if (query.error) {
         return res.status(400).json({ success: false, message: query.error });

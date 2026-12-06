@@ -5,6 +5,7 @@ const { requireAuth, requireRoles } = require('../middleware/authMiddleware');
 const service = require('../services/criteriaService');
 
 const access = [requireAuth, requireRoles('admin', 'teacher')];
+const readAccess = [requireAuth, requireRoles('admin', 'teacher', 'student')]; // học sinh chỉ xem
 
 // Bọc mỗi route: lỗi bất ngờ ghi log và trả thông báo chung, không lộ chi tiết database
 function handle(action, failMessage) {
@@ -19,7 +20,7 @@ function handle(action, failMessage) {
     };
 }
 
-router.get('/', ...access, handle(() => service.listCriteria(supabaseAdmin), 'Không tải được bộ tiêu chí từ Supabase.'));
+router.get('/', ...readAccess, handle(() => service.listCriteria(supabaseAdmin), 'Không tải được bộ tiêu chí từ Supabase.'));
 router.post('/', ...access, handle(req => service.addCriterion(supabaseAdmin, req.body), 'Không thể thêm đề mục.'));
 
 // Phải khai báo trước '/:id' để "number-label" không bị hiểu là một id

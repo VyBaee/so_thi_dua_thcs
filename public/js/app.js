@@ -29,6 +29,9 @@ async function loadRoster() {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
+    appState.readOnly = document.body.dataset.readOnly === 'true';
+    // Chế độ chỉ xem: bảng không nhận bấm hay gõ; máy chủ cũng chặn mọi thao tác ghi của học sinh
+    if (appState.readOnly) document.getElementById('matrixTable').inert = true;
     // Chọn tuần/ngày trước để lần mở bảng đầu tiên đã đúng ngày
     await setupWeekPicker(appState);
     bindGlobalActions(appState);

@@ -11,7 +11,7 @@ function fakeDb({ students = [], profiles = [], authUsers = [], failProfileInser
         students: students.map(s => ({ position: 0, is_active: true, group_id: 1, ...s })),
         profiles: profiles.map(p => ({ ...p })),
         authUsers: authUsers.map(u => ({ ...u })),
-        groups: [{ id: 1, name: 'Tổ 1' }],
+        groups: [{ id: 1, name: 'Tổ 1', leader_student_id: null }, { id: 2, name: 'Tổ 2', leader_student_id: null }],
         created: [], deleted: [], updates: []
     };
     let counter = 100;
@@ -27,9 +27,14 @@ function fakeDb({ students = [], profiles = [], authUsers = [], failProfileInser
                 eq(col, v) { filters.push(r => r[col] === v); return b; },
                 order() { return b; },
                 insert(row) { op = 'insert'; payload = row; return b; },
+                update(attrs) { op = 'update'; payload = attrs; return b; },
                 then(resolve, reject) {
                     let result;
-                    if (op === 'insert') {
+                    if (op === 'update') {
+                        for (const r of state[name].filter(r => filters.every(f => f(r)))) Object.assign(r, payload);
+                        state.groupUpdates = (state.groupUpdates || 0) + 1;
+                        result = { data: null, error: null };
+                    } else if (op === 'insert') {
                         if (failProfileInsert) result = { data: null, error: new Error('insert hỏng') };
                         else { state.profiles.push({ ...payload }); result = { data: null, error: null }; }
                     } else {
@@ -77,10 +82,12 @@ test('mật khẩu tạm: đủ dài, không có ký tự dễ nhầm, mỗi l�
     assert.ok(seen.size > 45);
 });
 
-test('email nội bộ: hs001@lop.local và đọc ngược số thứ tự', () => {
-    assert.equal(service.emailFor(1), 'hs001@lop.local');
-    assert.equal(service.emailFor(42), 'hs042@lop.local');
-    assert.equal(service.numberOf('HS007@lop.local'), 7);
+test('email nội bộ: hs001@thcs.edu.vn và đọc ngược số thứ tự', () => {
+    assert.equal(service.emailFor(1), 'hs001@thcs.edu.vn');
+    assert.equal(service.emailFor(42), 'hs042@thcs.edu.vn');
+    assert.equal(service.numberOf('HS007@lop.local'), 7);              // đọc được cả tên miền cũ
+    assert.equal(service.numberOf('gv012@thcs.edu.vn', 'gv'), 12);
+    assert.equal(service.numberOf('gv012@thcs.edu.vn'), 0);            // khác tiền tố thì không tính
     assert.equal(service.numberOf('giaovien@truong.vn'), 0);
 });
 
@@ -88,29 +95,29 @@ test('tạo tài khoản: email hs001, tạo cả hồ sơ student gắn đúng 
     const db = base();
     const res = await service.createAccount(db, { studentId: S1 }, fixed);
     assert.equal(res.status, 200);
-    assert.deepEqual([res.body.email, res.body.password], ['hs001@lop.local', 'Pass1234ab']);
+    assert.deepEqual([res.body.email, res.body.password], ['hs001@thcs.edu.vn', 'Pass1234ab']);
     assert.equal(db.state.created[0].email_confirm, true);
-    assert.deepEqual(db.state.profiles.map(p => [p.email, p.role, p.student_id, p.full_name]), [['hs001@lop.local', 'student', S1, 'An']]);
+    assert.deepEqual(db.state.profiles.map(p => [p.email, p.role, p.student_id, p.full_name]), [['hs001@thcs.edu.vn', 'student', S1, 'An']]);
     assert.ok(!JSON.stringify(db.state.profiles).includes('Pass1234ab')); // mật khẩu không được lưu
 });
 
 test('số thứ tự tiếp theo dựa trên số lớn nhất đã dùng, kể cả khi có khoảng trống', async () => {
     const db = fakeDb({
         students: [{ id: S1, full_name: 'An' }],
-        profiles: [{ id: uuid(1), email: 'hs001@lop.local', role: 'student', student_id: GONE }, { id: uuid(2), email: 'hs007@lop.local', role: 'student', student_id: uuid(99) }, { id: uuid(3), email: 'gv@truong.vn', role: 'teacher', student_id: null }]
+        profiles: [{ id: uuid(1), email: 'hs001@thcs.edu.vn', role: 'student', student_id: GONE }, { id: uuid(2), email: 'hs007@lop.local', role: 'student', student_id: uuid(99) }, { id: uuid(3), email: 'gv@truong.vn', role: 'teacher', student_id: null }]
     });
-    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'hs008@lop.local');
+    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'hs008@thcs.edu.vn');
 });
 
 test('email bị lấy mất giữa chừng thì thử số kế tiếp', async () => {
-    const db = fakeDb({ students: [{ id: S1, full_name: 'An' }], takenEmails: ['hs001@lop.local', 'hs002@lop.local'] });
-    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'hs003@lop.local');
+    const db = fakeDb({ students: [{ id: S1, full_name: 'An' }], takenEmails: ['hs001@thcs.edu.vn', 'hs002@thcs.edu.vn'] });
+    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'hs003@thcs.edu.vn');
 });
 
 test('học sinh đã có tài khoản, đã nghỉ, không tồn tại hoặc id sai: không tạo gì', async () => {
     const db = fakeDb({
         students: [{ id: S1, full_name: 'An' }, { id: S3, full_name: 'Chi', is_active: false }],
-        profiles: [{ id: uuid(1), email: 'hs001@lop.local', role: 'student', student_id: S1 }]
+        profiles: [{ id: uuid(1), email: 'hs001@thcs.edu.vn', role: 'student', student_id: S1 }]
     });
     assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).status, 409);
     assert.equal((await service.createAccount(db, { studentId: S3 }, fixed)).status, 409);
@@ -129,10 +136,10 @@ test('tạo hồ sơ lỗi thì xóa tài khoản đăng nhập vừa tạo', as
 test('đặt lại mật khẩu: mật khẩu mới trả một lần, đúng tài khoản của học sinh đó', async () => {
     const db = fakeDb({
         students: [{ id: S1, full_name: 'An' }],
-        profiles: [{ id: uuid(1), email: 'hs001@lop.local', role: 'student', student_id: S1 }]
+        profiles: [{ id: uuid(1), email: 'hs001@thcs.edu.vn', role: 'student', student_id: S1 }]
     });
     const res = await service.resetPassword(db, S1, fixed);
-    assert.deepEqual([res.status, res.body.email, res.body.password], [200, 'hs001@lop.local', 'Pass1234ab']);
+    assert.deepEqual([res.status, res.body.email, res.body.password], [200, 'hs001@thcs.edu.vn', 'Pass1234ab']);
     assert.deepEqual(db.state.updates, [[uuid(1), { password: 'Pass1234ab' }]]);
     assert.equal((await service.resetPassword(db, S2, fixed)).status, 404);
 });
@@ -147,8 +154,8 @@ test('không động vào tài khoản giáo viên hoặc admin dù gắn nhầm
 test('khóa và mở khóa tài khoản, hiện đúng trạng thái trong danh sách', async () => {
     const db = fakeDb({
         students: [{ id: S1, full_name: 'An' }, { id: S2, full_name: 'Bình' }],
-        profiles: [{ id: uuid(1), email: 'hs001@lop.local', role: 'student', student_id: S1 }],
-        authUsers: [{ id: uuid(1), email: 'hs001@lop.local' }]
+        profiles: [{ id: uuid(1), email: 'hs001@thcs.edu.vn', role: 'student', student_id: S1 }],
+        authUsers: [{ id: uuid(1), email: 'hs001@thcs.edu.vn' }]
     });
     assert.equal((await service.setLocked(db, S1, true)).body.locked, true);
     assert.equal(db.state.updates[0][1].ban_duration, '876000h');
@@ -165,8 +172,76 @@ test('khóa và mở khóa tài khoản, hiện đúng trạng thái trong danh 
 
 test('danh sách: học sinh chưa có tài khoản có account null, kèm tên tổ và tên miền email', async () => {
     const res = await service.listAccounts(base());
-    assert.equal(res.body.emailDomain, 'lop.local');
+    assert.equal(res.body.emailDomain, 'thcs.edu.vn');
     assert.deepEqual(res.body.students.map(s => [s.name, s.groupName, s.active, s.account]), [
         ['An', 'Tổ 1', true, null], ['Bình', 'Tổ 1', true, null], ['Chi', 'Tổ 1', false, null]
     ]);
+});
+
+test('tạo tài khoản giáo viên: gv001, vai trò teacher, không gắn học sinh; số thứ tự gv độc lập với hs', async () => {
+    const db = fakeDb({ profiles: [{ id: uuid(1), email: 'hs005@thcs.edu.vn', role: 'student', student_id: S1 }] });
+    const res = await service.createTeacherAccount(db, { fullName: '  Nguyễn   Văn A ' }, fixed);
+    assert.deepEqual([res.status, res.body.email, res.body.password], [200, 'gv001@thcs.edu.vn', 'Pass1234ab']);
+    const profile = db.state.profiles.find(p => p.email === 'gv001@thcs.edu.vn');
+    assert.deepEqual([profile.role, profile.student_id, profile.full_name], ['teacher', null, 'Nguyễn Văn A']);
+    assert.equal((await service.createTeacherAccount(db, { fullName: 'Trần B' }, fixed)).body.email, 'gv002@thcs.edu.vn');
+    assert.equal((await service.createTeacherAccount(db, { fullName: '  ' }, fixed)).status, 400);
+    assert.equal((await service.createTeacherAccount(db, { fullName: 'x'.repeat(101) }, fixed)).status, 400);
+});
+
+test('danh sách giáo viên chỉ có hồ sơ vai trò teacher, kèm trạng thái khóa', async () => {
+    const db = fakeDb({
+        profiles: [
+            { id: uuid(1), email: 'gv001@thcs.edu.vn', full_name: 'Cô A', role: 'teacher', student_id: null },
+            { id: uuid(2), email: 'admin@thcs.edu.vn', full_name: 'Admin', role: 'admin', student_id: null },
+            { id: uuid(3), email: 'hs001@thcs.edu.vn', full_name: 'An', role: 'student', student_id: S1 }
+        ],
+        authUsers: [{ id: uuid(1), email: 'gv001@thcs.edu.vn', banned_until: new Date(Date.now() + 1e10).toISOString() }]
+    });
+    const { teachers } = (await service.listTeachers(db)).body;
+    assert.deepEqual(teachers.map(t => [t.name, t.locked]), [['Cô A', true]]);
+});
+
+test('đặt lại mật khẩu và khóa giáo viên: chỉ với hồ sơ teacher, không đụng admin hoặc học sinh', async () => {
+    const db = fakeDb({
+        profiles: [
+            { id: uuid(1), email: 'gv001@thcs.edu.vn', full_name: 'Cô A', role: 'teacher' },
+            { id: uuid(2), email: 'admin@thcs.edu.vn', full_name: 'Admin', role: 'admin' }
+        ],
+        authUsers: [{ id: uuid(1), email: 'gv001@thcs.edu.vn' }]
+    });
+    assert.equal((await service.resetTeacherPassword(db, uuid(1), fixed)).body.password, 'Pass1234ab');
+    assert.equal((await service.setTeacherLocked(db, uuid(1), true)).body.locked, true);
+    assert.equal(db.state.updates.length, 2);
+    assert.equal((await service.resetTeacherPassword(db, uuid(2), fixed)).status, 404);
+    assert.equal((await service.setTeacherLocked(db, uuid(2), true)).status, 404);
+    assert.equal((await service.resetTeacherPassword(db, 'x', fixed)).status, 400);
+    assert.equal(db.state.updates.length, 2);
+});
+
+test('đặt tổ trưởng: đúng tổ, học sinh đang học; đặt người mới thay người cũ; null là bỏ', async () => {
+    const db = fakeDb({ students: [{ id: S1, full_name: 'An', group_id: 1 }, { id: S2, full_name: 'Bình', group_id: 2 }, { id: S3, full_name: 'Chi', group_id: 1, is_active: false }] });
+    assert.equal((await service.setGroupLeader(db, { groupId: 1, studentId: S1 })).status, 200);
+    assert.equal(db.state.groups[0].leader_student_id, S1);
+
+    assert.equal((await service.setGroupLeader(db, { groupId: 1, studentId: S2 })).status, 409); // Bình ở tổ 2
+    assert.equal((await service.setGroupLeader(db, { groupId: 1, studentId: S3 })).status, 409); // đã nghỉ
+    assert.equal((await service.setGroupLeader(db, { groupId: 1, studentId: GONE })).status, 404);
+    assert.equal((await service.setGroupLeader(db, { groupId: 'x', studentId: S1 })).status, 400);
+    assert.equal((await service.setGroupLeader(db, { groupId: 1, studentId: 'x' })).status, 400);
+    assert.equal(db.state.groups[0].leader_student_id, S1); // các lần lỗi không đổi gì
+
+    assert.equal((await service.setGroupLeader(db, { groupId: 2, studentId: S2 })).status, 200);
+    assert.equal(db.state.groups[1].leader_student_id, S2);
+    assert.equal((await service.setGroupLeader(db, { groupId: 1, studentId: null })).status, 200);
+    assert.equal(db.state.groups[0].leader_student_id, null);
+});
+
+test('danh sách học sinh đánh dấu tổ trưởng; học sinh đã chuyển tổ thì không còn là tổ trưởng', async () => {
+    const db = fakeDb({ students: [{ id: S1, full_name: 'An', group_id: 1 }, { id: S2, full_name: 'Bình', group_id: 2 }] });
+    db.state.groups[0].leader_student_id = S1;
+    db.state.groups[1].leader_student_id = S1; // dữ liệu cũ: An từng là tổ trưởng tổ 2 rồi chuyển sang tổ 1
+    const list = (await service.listAccounts(db)).body;
+    assert.deepEqual(list.students.map(s => [s.name, s.isLeader]), [['An', true], ['Bình', false]]);
+    assert.deepEqual(list.groups, [{ id: 1, name: 'Tổ 1' }, { id: 2, name: 'Tổ 2' }]);
 });

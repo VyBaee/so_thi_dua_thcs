@@ -37,7 +37,7 @@ input[type=number] {
     z-index: 25;
 }
 
-/* Chế độ chỉ xem (học sinh): ẩn mọi nút sửa đề mục trong bảng chấm */
-body[data-read-only="true"] #matrixTable [data-action] {
+/* Học sinh (kể cả tổ trưởng): không sửa được bộ đề mục, ẩn các nút sửa đề mục trong bảng chấm */
+body[data-student="true"] #matrixTable [data-action] {
     display: none;
 }

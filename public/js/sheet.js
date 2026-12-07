@@ -4,6 +4,7 @@ import { apiFetch } from './api.js';
 import { renderActiveGroupMatrix, escapeHtml } from './renderer.js';
 import * as drafts from './drafts.js';
 import { setWeekPickerDisabled } from './weekPicker.js';
+import { editRights, applyViewMode } from './permissions.js';
 
 // saved*: dữ liệu đang có trong DB. expected*: dữ liệu DB mà người chấm đã dựa vào khi sửa.
 let current = null; // { key, savedContent, savedSignature, savedNote, expected, expectedNote }
@@ -158,6 +159,7 @@ export async function openSheet(appState) {
     rosterStatus.ready = true;
     setSheetEnabled(true);
     renderActiveGroupMatrix(appState);
+    applyViewMode(editRights(appState.permissions, group.id, date)); // khóa bảng nếu không có quyền sửa tổ và ngày này
 
     if (!sheetEdited(appState)) {
         setDbStatus('bg-emerald-400', records.length ? 'Đang xem điểm đã lưu' : 'Ngày này chưa có điểm đã lưu');

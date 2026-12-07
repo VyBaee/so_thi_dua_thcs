@@ -69,10 +69,12 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 | --- | --- |
 | Admin | Mọi việc của giáo viên, thêm tạo và khóa tài khoản giáo viên |
 | Giáo viên | Điều hành lớp: chấm điểm, quản lý học sinh, lịch năm học (ngày đầu học kỳ, nghỉ, học bù), tổng kết, hạnh kiểm, tài khoản học sinh, chọn tổ trưởng |
-| Học sinh (kể cả tổ trưởng, tạm thời) | Chỉ xem sổ chấm từng ngày của cả lớp và tổng kết tuần. Không sửa được gì |
+| Tổ trưởng | Như học sinh, và nhập điểm cho tổ mình: các ngày học trong tuần hiện tại, từ đầu tuần đến hết hôm nay |
+| Học sinh | Chỉ xem sổ chấm từng ngày của cả lớp và tổng kết tuần. Không sửa được gì |
 | Phụ huynh | Chưa có (đợt sau): xem điểm của con, nhận xét của giáo viên |
 
-- Tổ trưởng là học sinh được chọn trong trang Tài khoản, mỗi tổ một người. Việc tổ trưởng nhập điểm cho tổ mình làm ở đợt sau; hiện tổ trưởng chỉ xem như học sinh.
+- Tổ trưởng là học sinh được chọn trong trang Tài khoản, mỗi tổ một người. Khi mở sổ, tổ trưởng thấy ngay tổ mình. Bảng nào ngoài quyền (tổ khác, tuần khác, ngày chưa tới, ngày nghỉ) thì hiện nhãn "Chỉ xem". Quyền do máy chủ kiểm tra khi lưu (`services/leaderService.js`), không chỉ khóa ở giao diện; học sinh chuyển tổ hoặc nghỉ học thì hết là tổ trưởng.
+- Tổ trưởng không sửa được bộ đề mục (thêm, đổi tên, ẩn đề mục), việc đó của giáo viên.
 - Học sinh vào cùng màn hình Sổ chấm nhưng ở chế độ "Chỉ xem"; máy chủ chặn mọi thao tác ghi của học sinh (có test kiểm tra tĩnh trong `test/roles.test.js`).
 
 ## Tài khoản
@@ -81,7 +83,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 - Email nội bộ: `hs001@thcs.edu.vn` (học sinh), `gv001@thcs.edu.vn` (giáo viên), số thứ tự tự tăng. Tài khoản đã tạo với tên miền cũ (vd `hs001@lop.local`) vẫn đăng nhập bình thường. Đổi tên miền bằng biến `STUDENT_EMAIL_DOMAIN` trong `.env` nếu Supabase Auth không nhận `thcs.edu.vn`.
 - Mật khẩu tạm (10 ký tự, bỏ ký tự dễ nhầm) chỉ hiện một lần sau khi tạo hoặc đặt lại; máy chủ không lưu. Trang có nút tải Excel danh sách vừa cấp để in và phát.
 - Khóa tài khoản: không đăng nhập được và phiên đang mở bị ngắt ở lần tải trang kế tiếp. Chỉ thao tác trên đúng vai trò của mục đó (học sinh hoặc giáo viên), không đụng tới admin.
-- API: `GET/POST /api/accounts`, `POST /api/accounts/:studentId/reset|lock`, `PUT /api/accounts/leader` (admin và giáo viên); `GET/POST /api/accounts/teachers`, `POST /api/accounts/teachers/:id/reset|lock` (chỉ admin).
+- API: `GET /api/evaluations/permissions` (quyền sửa của người đang đăng nhập), `GET/POST /api/accounts`, `POST /api/accounts/:studentId/reset|lock`, `PUT /api/accounts/leader` (admin và giáo viên); `GET/POST /api/accounts/teachers`, `POST /api/accounts/teachers/:id/reset|lock` (chỉ admin).
 
 ## File SQL
 

@@ -3,6 +3,7 @@ import { escapeHtml } from './renderer.js';
 import { bindGlobalActions } from './actions.js';
 import { openSheet, setDbStatus, showTableMessage } from './sheet.js';
 import { setupWeekPicker } from './weekPicker.js';
+import { loadPermissions } from './permissions.js';
 
 export let appState = loadState();
 
@@ -25,13 +26,23 @@ async function loadRoster() {
     }
 
     appState.rosterLoaded = true;
+    selectLeaderGroup();
     await openSheet(appState);
 }
 
+// Tổ trưởng mở sổ thì thấy ngay tổ của mình
+function selectLeaderGroup() {
+    const leaderId = appState.permissions?.leaderGroupId;
+    if (leaderId === null || leaderId === undefined) return;
+    const index = appState.groups.findIndex(g => String(g.id) === String(leaderId));
+    if (index === -1) return;
+    appState.activeGroupIndex = index;
+    document.getElementById('groupSelectorDesktop').value = String(index);
+}
+
 window.addEventListener('DOMContentLoaded', async () => {
-    appState.readOnly = document.body.dataset.readOnly === 'true';
-    // Chế độ chỉ xem: bảng không nhận bấm hay gõ; máy chủ cũng chặn mọi thao tác ghi của học sinh
-    if (appState.readOnly) document.getElementById('matrixTable').inert = true;
+    // Quyền sửa quyết định bảng nào được mở khóa (bảng luôn khóa cho tới khi biết quyền); máy chủ vẫn chặn mọi lần ghi sai quyền
+    appState.permissions = await loadPermissions();
     // Chọn tuần/ngày trước để lần mở bảng đầu tiên đã đúng ngày
     await setupWeekPicker(appState);
     bindGlobalActions(appState);

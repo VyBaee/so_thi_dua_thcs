@@ -99,6 +99,7 @@ test('tạo tài khoản: email hs001, tạo cả hồ sơ student gắn đúng 
     assert.equal(db.state.created[0].email_confirm, true);
     assert.deepEqual(db.state.profiles.map(p => [p.email, p.role, p.student_id, p.full_name]), [['hs001@thcs.edu.vn', 'student', S1, 'An']]);
     assert.ok(!JSON.stringify(db.state.profiles).includes('Pass1234ab')); // mật khẩu không được lưu
+    assert.equal(db.state.profiles[0].must_change_password, true); // lần đầu đăng nhập phải đổi mật khẩu tạm
 });
 
 test('số thứ tự tiếp theo dựa trên số lớn nhất đã dùng, kể cả khi có khoảng trống', async () => {
@@ -141,6 +142,7 @@ test('đặt lại mật khẩu: mật khẩu mới trả một lần, đúng t�
     const res = await service.resetPassword(db, S1, fixed);
     assert.deepEqual([res.status, res.body.email, res.body.password], [200, 'hs001@thcs.edu.vn', 'Pass1234ab']);
     assert.deepEqual(db.state.updates, [[uuid(1), { password: 'Pass1234ab' }]]);
+    assert.equal(db.state.profiles[0].must_change_password, true); // đặt lại thì bắt đổi mật khẩu lần đăng nhập kế tiếp
     assert.equal((await service.resetPassword(db, S2, fixed)).status, 404);
 });
 

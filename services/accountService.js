@@ -105,7 +105,8 @@ async function createAuthAccount(db, { prefix, fullName, role, studentId = null 
         }
 
         const { error: profileError } = await db.from('profiles').insert({
-            id: data.user.id, email, full_name: fullName, role, student_id: studentId
+            id: data.user.id, email, full_name: fullName, role, student_id: studentId,
+            must_change_password: true // lần đăng nhập đầu phải đổi mật khẩu tạm
         });
         if (profileError) {
             await db.auth.admin.deleteUser(data.user.id);
@@ -177,6 +178,9 @@ async function findStudentAccount(db, studentId) {
 async function resetWith(db, found, makePassword) {
     if (found.error) return found.error;
     const password = makePassword();
+    // Bật cờ trước: nếu bước đổi mật khẩu lỗi thì chỉ phải đổi lại, không bao giờ có mật khẩu tạm mà không bị bắt đổi
+    const { error: flagError } = await db.from('profiles').update({ must_change_password: true }).eq('id', found.profile.id);
+    if (flagError) throw flagError;
     const { error } = await db.auth.admin.updateUserById(found.profile.id, { password });
     if (error) throw error;
     return { status: 200, body: { success: true, email: found.profile.email, password } };

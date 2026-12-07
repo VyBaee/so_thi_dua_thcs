@@ -143,3 +143,7 @@ alter table public.conduct_results enable row level security;
 -- ===== Tổ trưởng (cũng có ở 07_phan_quyen.sql) =====
 alter table public.groups
     add column if not exists leader_student_id uuid references public.students(id) on delete set null;
+
+-- ===== Bắt buộc đổi mật khẩu lần đầu (cũng có ở 08_doi_mat_khau.sql) =====
+alter table public.profiles
+    add column if not exists must_change_password boolean not null default false;

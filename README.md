@@ -77,7 +77,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 
 ## Tài khoản
 
-- Trang `/accounts` (admin và giáo viên): tạo tài khoản học sinh (từng em hoặc hàng loạt), đặt lại mật khẩu, khóa và mở khóa, chọn tổ trưởng. Admin còn có mục tài khoản giáo viên.
+- Trang `/accounts` (admin và giáo viên): một bảng chung cho mọi tài khoản, có bộ lọc theo tên/email, vai trò, tổ và trạng thái. Mỗi dòng có ô chọn vai trò (Học sinh ⇄ Tổ trưởng), nút tạo tài khoản, đặt lại mật khẩu, khóa và mở khóa. Admin thấy thêm các dòng giáo viên và nút "Thêm giáo viên". Tạo hàng loạt cho học sinh chưa có tài khoản.
 - Email nội bộ: `hs001@thcs.edu.vn` (học sinh), `gv001@thcs.edu.vn` (giáo viên), số thứ tự tự tăng. Tài khoản đã tạo với tên miền cũ (vd `hs001@lop.local`) vẫn đăng nhập bình thường. Đổi tên miền bằng biến `STUDENT_EMAIL_DOMAIN` trong `.env` nếu Supabase Auth không nhận `thcs.edu.vn`.
 - Mật khẩu tạm (10 ký tự, bỏ ký tự dễ nhầm) chỉ hiện một lần sau khi tạo hoặc đặt lại; máy chủ không lưu. Trang có nút tải Excel danh sách vừa cấp để in và phát.
 - Khóa tài khoản: không đăng nhập được và phiên đang mở bị ngắt ở lần tải trang kế tiếp. Chỉ thao tác trên đúng vai trò của mục đó (học sinh hoặc giáo viên), không đụng tới admin.

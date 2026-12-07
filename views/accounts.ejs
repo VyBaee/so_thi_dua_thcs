@@ -3,19 +3,19 @@
 <head>
     <%- include('partials/head') %>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-100">
+<body class="min-h-screen flex flex-col bg-slate-100" data-is-admin="<%= user.role === 'admin' ? 'true' : 'false' %>">
     <%- include('partials/header') %>
 
     <div class="bg-white border-b border-slate-200 px-3 sm:px-6 py-3">
-        <div class="max-w-[1100px] mx-auto">
-            <h2 class="text-base sm:text-lg font-bold text-navy-900">Tài khoản và tổ trưởng</h2>
+        <div class="max-w-[1200px] mx-auto">
+            <h2 class="text-base sm:text-lg font-bold text-navy-900">Tài khoản và phân quyền</h2>
             <p class="text-xs text-slate-500">
-                Học sinh có email dạng hs001@thcs.edu.vn, giáo viên dạng gv001@thcs.edu.vn. Mật khẩu tạm chỉ hiện một lần ngay sau khi tạo hoặc đặt lại, hãy ghi lại hoặc tải file Excel để phát cho học sinh.
+                Học sinh có email dạng hs001@thcs.edu.vn, giáo viên dạng gv001@thcs.edu.vn. Mật khẩu tạm chỉ hiện một lần ngay sau khi tạo hoặc đặt lại, hãy ghi lại hoặc tải file Excel để phát.
             </p>
         </div>
     </div>
 
-    <main class="flex-1 max-w-[1100px] w-full mx-auto px-3 sm:px-6 py-5 space-y-4">
+    <main class="flex-1 max-w-[1200px] w-full mx-auto px-3 sm:px-6 py-5 space-y-4">
         <div id="accountsMessage" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-lg px-4 py-3"></div>
 
         <section id="issuedPanel" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-4">
@@ -31,72 +31,76 @@
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                    <thead><tr class="text-xs text-amber-900 text-left"><th class="px-2 py-1">Học sinh</th><th class="px-2 py-1">Tổ</th><th class="px-2 py-1">Email đăng nhập</th><th class="px-2 py-1">Mật khẩu tạm</th><th></th></tr></thead>
+                    <thead><tr class="text-xs text-amber-900 text-left"><th class="px-2 py-1">Họ tên</th><th class="px-2 py-1">Tổ</th><th class="px-2 py-1">Email đăng nhập</th><th class="px-2 py-1">Mật khẩu tạm</th><th></th></tr></thead>
                     <tbody id="issuedRows"></tbody>
                 </table>
             </div>
         </section>
 
-        <% if (user.role === 'admin') { %>
-        <section id="teacherSection" class="bg-white rounded-xl border border-slate-300 p-4">
-            <h3 class="text-sm font-bold text-navy-900 mb-2">Tài khoản giáo viên <span class="text-xs font-normal text-slate-500">(chỉ admin tạo và khóa)</span></h3>
-            <div class="flex flex-wrap items-end gap-2 mb-3">
-                <div>
-                    <label for="teacherName" class="block text-xs font-semibold text-slate-600 mb-1">Họ tên giáo viên</label>
-                    <input type="text" id="teacherName" maxlength="100" placeholder="VD: Nguyễn Văn A" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm w-56">
-                </div>
-                <button type="button" id="btnCreateTeacher" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-4 py-2 rounded-lg transition cursor-pointer disabled:opacity-50">Tạo tài khoản giáo viên</button>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="bg-slate-100 text-slate-700 text-xs">
-                            <th class="px-3 py-2 text-left">Giáo viên</th>
-                            <th class="px-3 py-2 text-left">Email đăng nhập</th>
-                            <th class="px-3 py-2 text-left">Trạng thái</th>
-                            <th class="px-3 py-2 text-left">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody id="teacherRows"></tbody>
-                </table>
-            </div>
-        </section>
-        <% } %>
-
         <section class="bg-white rounded-xl border border-slate-300 p-4">
-            <h3 class="text-sm font-bold text-navy-900 mb-2">Học sinh <span class="text-xs font-normal text-slate-500">(mỗi tổ chọn một tổ trưởng, chịu trách nhiệm nhập điểm của tổ)</span></h3>
+            <!-- Bộ lọc -->
             <div class="flex flex-wrap items-end justify-between gap-3 mb-3">
                 <div class="flex flex-wrap items-end gap-2">
                     <div>
-                        <label for="accountSearch" class="block text-xs font-semibold text-slate-600 mb-1">Tìm học sinh</label>
+                        <label for="accountSearch" class="block text-xs font-semibold text-slate-600 mb-1">Tìm theo tên hoặc email</label>
                         <input type="search" id="accountSearch" placeholder="Nhập tên..." class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm w-48">
                     </div>
                     <div>
-                        <label for="accountFilter" class="block text-xs font-semibold text-slate-600 mb-1">Hiển thị</label>
-                        <select id="accountFilter" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white cursor-pointer">
+                        <label for="filterRole" class="block text-xs font-semibold text-slate-600 mb-1">Vai trò</label>
+                        <select id="filterRole" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white cursor-pointer">
+                            <option value="all">Tất cả</option>
+                            <option value="teacher">Giáo viên</option>
+                            <option value="leader">Tổ trưởng</option>
+                            <option value="student">Học sinh</option>
+                            <option value="parent">Phụ huynh</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filterGroup" class="block text-xs font-semibold text-slate-600 mb-1">Tổ</label>
+                        <select id="filterGroup" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white cursor-pointer">
+                            <option value="all">Tất cả</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filterStatus" class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái</label>
+                        <select id="filterStatus" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white cursor-pointer">
                             <option value="all">Tất cả</option>
                             <option value="none">Chưa có tài khoản</option>
+                            <option value="active">Đang hoạt động</option>
                             <option value="locked">Đã khóa</option>
                         </select>
                     </div>
+                    <button type="button" id="btnClearFilters" class="text-sm font-semibold text-slate-600 hover:bg-slate-100 px-3 py-1.5 rounded-lg cursor-pointer">Xóa lọc</button>
                 </div>
-                <button type="button" id="btnCreateAll" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-4 py-2 rounded-lg transition cursor-pointer disabled:opacity-50">Tạo tài khoản cho tất cả học sinh chưa có</button>
+                <div class="flex flex-wrap gap-2">
+                    <% if (user.role === 'admin') { %>
+                    <button type="button" id="btnCreateTeacher" class="border border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-sm font-bold px-3 py-2 rounded-lg transition cursor-pointer">Thêm giáo viên</button>
+                    <% } %>
+                    <button type="button" id="btnCreateAll" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-4 py-2 rounded-lg transition cursor-pointer disabled:opacity-50">Tạo tài khoản cho tất cả học sinh chưa có</button>
+                </div>
             </div>
+
+            <div id="accountCount" class="text-xs text-slate-500 mb-2"></div>
+
+            <!-- Một bảng chung cho mọi tài khoản -->
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-100 text-slate-700 text-xs">
-                            <th class="px-3 py-2 text-left">Học sinh</th>
+                            <th class="px-3 py-2 text-left">Họ tên</th>
                             <th class="px-3 py-2 text-left">Tổ</th>
                             <th class="px-3 py-2 text-left">Email đăng nhập</th>
+                            <th class="px-3 py-2 text-left">Vai trò</th>
                             <th class="px-3 py-2 text-left">Trạng thái</th>
                             <th class="px-3 py-2 text-left">Thao tác</th>
-                            <th class="px-3 py-2 text-left">Tổ trưởng</th>
                         </tr>
                     </thead>
                     <tbody id="accountRows"></tbody>
                 </table>
             </div>
+            <p class="text-[11px] text-slate-500 mt-3">
+                Học sinh đổi được giữa "Học sinh" và "Tổ trưởng" (mỗi tổ một tổ trưởng, chọn người mới thì người cũ tự thôi). Giáo viên tạo bằng nút "Thêm giáo viên". Phụ huynh sẽ có ở đợt sau. Tài khoản đã tạo không chuyển được giữa giáo viên và học sinh; nếu tạo nhầm, hãy khóa rồi tạo tài khoản mới.
+            </p>
         </section>
     </main>
 

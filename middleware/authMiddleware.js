@@ -100,7 +100,8 @@ async function attachUser(req, res, next) {
             fullName: profile.full_name,
             realRole: profile.role,       // Quyền gốc (admin/teacher/student)
             role: effectiveRole,          // Quyền đang hiển thị (POV)
-            studentId: effectiveStudentId
+            studentId: effectiveStudentId,
+            mustChangePassword: profile.must_change_password === true // phải đổi mật khẩu trước khi dùng tiếp
         };
 
         res.locals.user = req.user;

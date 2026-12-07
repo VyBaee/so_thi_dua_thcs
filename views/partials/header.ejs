@@ -124,6 +124,10 @@
     </div>
 </header>
 
+<% if (typeof user !== 'undefined' && user && user.mustChangePassword) { %>
+    <%- include('force-password') %>
+<% } %>
+
 <script>
     // Xử lý Đăng xuất & Chuyển POV cho Admin dùng chung mọi trang
     document.getElementById('btnLogout')?.addEventListener('click', async () => {

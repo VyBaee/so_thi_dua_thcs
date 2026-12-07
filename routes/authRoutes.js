@@ -3,6 +3,7 @@ const router = express.Router();
 const { supabaseAdmin, createAuthClient } = require('../config/supabase');
 const { cookieOptions, setSessionCookies, clearSessionCookies } = require('../config/session');
 const { requireAuth } = require('../middleware/authMiddleware');
+const { changeOwnPassword } = require('../services/passwordService');
 
 // Đăng nhập bằng Email & Password qua Supabase Auth
 router.post('/login', async (req, res) => {
@@ -62,6 +63,22 @@ router.post('/switch-pov', requireAuth, async (req, res) => {
     res.cookie('admin_pov_role', targetRole, cookieOptions());
     res.clearCookie('admin_pov_student_id', { path: '/' });
     res.json({ success: true, redirectUrl: '/' });
+});
+
+// Đổi mật khẩu bắt buộc sau khi tạo tài khoản hoặc được đặt lại (chỉ dùng được khi tài khoản đang ở trạng thái đó)
+router.post('/change-password', requireAuth, async (req, res) => {
+    // Có đăng nhập được bằng mật khẩu này không: nếu được thì nó trùng mật khẩu tạm hiện tại
+    const isSameAsCurrent = async (email, password) => {
+        const { data } = await createAuthClient().auth.signInWithPassword({ email, password });
+        return Boolean(data?.session);
+    };
+    try {
+        const result = await changeOwnPassword(supabaseAdmin, req.user, req.body, isSameAsCurrent);
+        res.status(result.status).json(result.body);
+    } catch (err) {
+        console.error('Lỗi đổi mật khẩu:', err);
+        res.status(500).json({ success: false, message: 'Không đổi được mật khẩu. Hãy thử lại.' });
+    }
 });
 
 module.exports = router;

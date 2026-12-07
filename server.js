@@ -13,6 +13,7 @@ const calendarRoutes = require('./routes/calendarRoutes');
 const summaryRoutes = require('./routes/summaryRoutes');
 const conductRoutes = require('./routes/conductRoutes');
 const accountRoutes = require('./routes/accountRoutes');
+const { passwordGate } = require('./middleware/passwordGate');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -24,6 +25,7 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(attachUser);
+app.use(passwordGate);
 
 // Màn hình Đăng nhập
 app.get('/login', (req, res) => {

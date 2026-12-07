@@ -82,8 +82,9 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 - Trang `/accounts` (admin và giáo viên): một bảng chung cho mọi tài khoản, có bộ lọc theo tên/email, vai trò, tổ và trạng thái. Mỗi dòng có ô chọn vai trò (Học sinh ⇄ Tổ trưởng), nút tạo tài khoản, đặt lại mật khẩu, khóa và mở khóa. Admin thấy thêm các dòng giáo viên và nút "Thêm giáo viên". Tạo hàng loạt cho học sinh chưa có tài khoản.
 - Email nội bộ: `hs001@thcs.edu.vn` (học sinh), `gv001@thcs.edu.vn` (giáo viên), số thứ tự tự tăng. Tài khoản đã tạo với tên miền cũ (vd `hs001@lop.local`) vẫn đăng nhập bình thường. Đổi tên miền bằng biến `STUDENT_EMAIL_DOMAIN` trong `.env` nếu Supabase Auth không nhận `thcs.edu.vn`.
 - Mật khẩu tạm (10 ký tự, bỏ ký tự dễ nhầm) chỉ hiện một lần sau khi tạo hoặc đặt lại; máy chủ không lưu. Trang có nút tải Excel danh sách vừa cấp để in và phát.
+- Đổi mật khẩu lần đầu: tài khoản mới tạo hoặc vừa được đặt lại mật khẩu sẽ hiện hộp thoại bắt buộc đổi mật khẩu ngay khi đăng nhập (không đóng được, chỉ đổi hoặc đăng xuất). Mật khẩu mới tối thiểu 8 ký tự và phải khác mật khẩu tạm; máy chủ chặn mọi API khác cho tới khi đổi xong (`middleware/passwordGate.js`). Sau đó người dùng dùng mật khẩu tự đặt; quên thì admin hoặc giáo viên bấm "Đặt lại mật khẩu" để lặp lại. Cần `supabase/08_doi_mat_khau.sql` (cột `profiles.must_change_password`).
 - Khóa tài khoản: không đăng nhập được và phiên đang mở bị ngắt ở lần tải trang kế tiếp. Chỉ thao tác trên đúng vai trò của mục đó (học sinh hoặc giáo viên), không đụng tới admin.
-- API: `GET /api/evaluations/permissions` (quyền sửa của người đang đăng nhập), `GET/POST /api/accounts`, `POST /api/accounts/:studentId/reset|lock`, `PUT /api/accounts/leader` (admin và giáo viên); `GET/POST /api/accounts/teachers`, `POST /api/accounts/teachers/:id/reset|lock` (chỉ admin).
+- API: `GET /api/evaluations/permissions` (quyền sửa của người đang đăng nhập), `GET/POST /api/accounts`, `POST /api/accounts/:studentId/reset|lock`, `POST /api/auth/change-password` (đổi mật khẩu bắt buộc), `PUT /api/accounts/leader` (admin và giáo viên); `GET/POST /api/accounts/teachers`, `POST /api/accounts/teachers/:id/reset|lock` (chỉ admin).
 
 ## File SQL
 
@@ -93,6 +94,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 | `03_save_roster_function.sql` | Dựng database mới (hàm lưu danh sách tổ trong một giao dịch) |
 | `04_tieu_chi.sql` | Chỉ cần với database cũ tạo trước khi có bảng `criteria` (bộ đề mục dùng chung) |
 | `05_lich_nam_hoc.sql` | Chỉ cần với database cũ tạo trước khi có lịch năm học (bảng `school_years`, `calendar_days`, hàm `graded_dates`) |
+| `08_doi_mat_khau.sql` | Chỉ cần với database cũ: thêm cột `profiles.must_change_password` để bắt đổi mật khẩu lần đầu |
 | `07_phan_quyen.sql` | Chỉ cần với database cũ: thêm vai trò phụ huynh và cột tổ trưởng của bảng `groups` |
 | `06_hanh_kiem.sql` | Chỉ cần với database cũ tạo trước khi có hạnh kiểm đã chốt (bảng `conduct_results`) |
 | `00_kiem_tra.sql` | Chỉ đọc: kiểm tra cấu trúc database đang chạy |

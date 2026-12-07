@@ -21,7 +21,7 @@ create table if not exists public.profiles (
     id         uuid primary key references auth.users(id) on delete cascade,
     email      text not null,
     full_name  text not null,
-    role       text not null check (role in ('admin', 'teacher', 'student')),
+    role       text not null check (role in ('admin', 'teacher', 'student', 'parent')),
     student_id uuid references public.students(id) on delete set null
 );
 
@@ -139,3 +139,7 @@ create table if not exists public.conduct_results (
 );
 
 alter table public.conduct_results enable row level security;
+
+-- ===== Tổ trưởng (cũng có ở 07_phan_quyen.sql) =====
+alter table public.groups
+    add column if not exists leader_student_id uuid references public.students(id) on delete set null;

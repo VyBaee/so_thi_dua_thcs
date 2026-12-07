@@ -63,13 +63,25 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 - Cột "Hạnh kiểm chốt": giáo viên chọn hạnh kiểm và ghi chú rồi bấm "Lưu hạnh kiểm" (lưu ở bảng `conduct_results`). Nút "Điền theo gợi ý" chỉ điền ô còn trống. Gợi ý luôn tính lại từ bản chấm; ô đã chốt khác gợi ý được đánh dấu "khác gợi ý".
 - API: `GET /api/summary/period?from&to` (tối đa 400 ngày), `GET` và `PUT /api/conduct`.
 
-## Tài khoản học sinh
+## Vai trò và quyền
 
-- Trang `/accounts` (chỉ admin): tạo tài khoản đăng nhập cho học sinh (từng em hoặc hàng loạt), đặt lại mật khẩu, khóa và mở khóa.
-- Email nội bộ dạng `hs001@lop.local`, số thứ tự tự tăng. Đổi tên miền bằng biến `STUDENT_EMAIL_DOMAIN` trong `.env` nếu Supabase Auth không nhận `lop.local`.
+| Vai trò | Được làm |
+| --- | --- |
+| Admin | Mọi việc của giáo viên, thêm tạo và khóa tài khoản giáo viên |
+| Giáo viên | Điều hành lớp: chấm điểm, quản lý học sinh, lịch năm học (ngày đầu học kỳ, nghỉ, học bù), tổng kết, hạnh kiểm, tài khoản học sinh, chọn tổ trưởng |
+| Học sinh (kể cả tổ trưởng, tạm thời) | Chỉ xem sổ chấm từng ngày của cả lớp và tổng kết tuần. Không sửa được gì |
+| Phụ huynh | Chưa có (đợt sau): xem điểm của con, nhận xét của giáo viên |
+
+- Tổ trưởng là học sinh được chọn trong trang Tài khoản, mỗi tổ một người. Việc tổ trưởng nhập điểm cho tổ mình làm ở đợt sau; hiện tổ trưởng chỉ xem như học sinh.
+- Học sinh vào cùng màn hình Sổ chấm nhưng ở chế độ "Chỉ xem"; máy chủ chặn mọi thao tác ghi của học sinh (có test kiểm tra tĩnh trong `test/roles.test.js`).
+
+## Tài khoản
+
+- Trang `/accounts` (admin và giáo viên): một bảng chung cho mọi tài khoản, có bộ lọc theo tên/email, vai trò, tổ và trạng thái. Mỗi dòng có ô chọn vai trò (Học sinh ⇄ Tổ trưởng), nút tạo tài khoản, đặt lại mật khẩu, khóa và mở khóa. Admin thấy thêm các dòng giáo viên và nút "Thêm giáo viên". Tạo hàng loạt cho học sinh chưa có tài khoản.
+- Email nội bộ: `hs001@thcs.edu.vn` (học sinh), `gv001@thcs.edu.vn` (giáo viên), số thứ tự tự tăng. Tài khoản đã tạo với tên miền cũ (vd `hs001@lop.local`) vẫn đăng nhập bình thường. Đổi tên miền bằng biến `STUDENT_EMAIL_DOMAIN` trong `.env` nếu Supabase Auth không nhận `thcs.edu.vn`.
 - Mật khẩu tạm (10 ký tự, bỏ ký tự dễ nhầm) chỉ hiện một lần sau khi tạo hoặc đặt lại; máy chủ không lưu. Trang có nút tải Excel danh sách vừa cấp để in và phát.
-- Khóa tài khoản: không đăng nhập được và phiên đang mở bị ngắt ở lần tải trang kế tiếp. Chỉ thao tác trên hồ sơ vai trò `student`, không đụng tới admin hay giáo viên.
-- API (đều chỉ admin): `GET /api/accounts`, `POST /api/accounts`, `POST /api/accounts/:studentId/reset`, `POST /api/accounts/:studentId/lock`. Không cần file SQL mới.
+- Khóa tài khoản: không đăng nhập được và phiên đang mở bị ngắt ở lần tải trang kế tiếp. Chỉ thao tác trên đúng vai trò của mục đó (học sinh hoặc giáo viên), không đụng tới admin.
+- API: `GET/POST /api/accounts`, `POST /api/accounts/:studentId/reset|lock`, `PUT /api/accounts/leader` (admin và giáo viên); `GET/POST /api/accounts/teachers`, `POST /api/accounts/teachers/:id/reset|lock` (chỉ admin).
 
 ## File SQL
 
@@ -79,6 +91,7 @@ Node.js 22+, Express 5, EJS, Supabase (Postgres + Auth). Giao diện dùng Tailw
 | `03_save_roster_function.sql` | Dựng database mới (hàm lưu danh sách tổ trong một giao dịch) |
 | `04_tieu_chi.sql` | Chỉ cần với database cũ tạo trước khi có bảng `criteria` (bộ đề mục dùng chung) |
 | `05_lich_nam_hoc.sql` | Chỉ cần với database cũ tạo trước khi có lịch năm học (bảng `school_years`, `calendar_days`, hàm `graded_dates`) |
+| `07_phan_quyen.sql` | Chỉ cần với database cũ: thêm vai trò phụ huynh và cột tổ trưởng của bảng `groups` |
 | `06_hanh_kiem.sql` | Chỉ cần với database cũ tạo trước khi có hạnh kiểm đã chốt (bảng `conduct_results`) |
 | `00_kiem_tra.sql` | Chỉ đọc: kiểm tra cấu trúc database đang chạy |
 | `01_unique_eval_per_day.sql`, `02_bat_rls.sql` | Chỉ cần với database cũ tạo trước khi có `schema.sql` |

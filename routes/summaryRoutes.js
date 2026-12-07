@@ -16,7 +16,7 @@ function handle(action, failMessage) {
     };
 }
 
-const access = [requireAuth, requireRoles('admin', 'teacher')];
+const access = [requireAuth, requireRoles('admin', 'teacher', 'student')]; // học sinh chỉ xem
 router.get('/week', ...access, handle(service.getWeekData, 'Không tải được dữ liệu tổng kết tuần.'));
 router.get('/period', ...access, handle(service.getPeriodData, 'Không tải được dữ liệu tổng kết học kỳ.'));
 

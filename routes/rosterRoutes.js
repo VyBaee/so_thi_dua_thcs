@@ -5,7 +5,7 @@ const { requireAuth, requireRoles } = require('../middleware/authMiddleware');
 const { parseRosterUpdates } = require('../validation/rosterInput');
 
 // Lấy danh sách 4 tổ và các học sinh đang hoạt động (is_active = true)
-router.get('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
+router.get('/', requireAuth, requireRoles('admin', 'teacher', 'student'), async (req, res) => {
     try {
         const { data: groups, error: gErr } = await supabaseAdmin
             .from('groups')

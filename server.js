@@ -28,14 +28,15 @@ app.use(attachUser);
 // Màn hình Đăng nhập
 app.get('/login', (req, res) => {
     if (req.user) {
-        return res.redirect(req.user.role === 'student' ? '/student' : '/');
+        return res.redirect('/');
     }
     res.render('login');
 });
 
 // Màn hình 1: Sổ chấm thi đua (Admin & Teacher)
-app.get('/', requireAuth, requireRoles('admin', 'teacher'), (req, res) => {
-    res.render('index', { activePage: 'index' });
+app.get('/', requireAuth, requireRoles('admin', 'teacher', 'student'), (req, res) => {
+    // Học sinh vào cùng màn hình nhưng chỉ xem (readOnly), mọi thao tác ghi vẫn bị chặn ở API
+    res.render('index', { activePage: 'index', readOnly: req.user.role === 'student' });
 });
 
 // Màn hình 2: Danh sách 4 tổ & Kéo thả sắp xếp học sinh (Admin & Teacher)
@@ -43,8 +44,8 @@ app.get('/roster', requireAuth, requireRoles('admin', 'teacher'), (req, res) => 
     res.render('roster', { activePage: 'roster' });
 });
 
-// Màn hình: Lịch năm học (chỉ Admin)
-app.get('/summary', requireAuth, requireRoles('admin', 'teacher'), (req, res) => {
+// Màn hình: Lịch năm học (Admin và Giáo viên)
+app.get('/summary', requireAuth, requireRoles('admin', 'teacher', 'student'), (req, res) => {
     res.render('summary', { activePage: 'summary' });
 });
 
@@ -52,59 +53,12 @@ app.get('/conduct', requireAuth, requireRoles('admin', 'teacher'), (req, res) =>
     res.render('conduct', { activePage: 'conduct' });
 });
 
-app.get('/accounts', requireAuth, requireRoles('admin'), (req, res) => {
+app.get('/accounts', requireAuth, requireRoles('admin', 'teacher'), (req, res) => {
     res.render('accounts', { activePage: 'accounts' });
 });
 
-app.get('/calendar', requireAuth, requireRoles('admin'), (req, res) => {
+app.get('/calendar', requireAuth, requireRoles('admin', 'teacher'), (req, res) => {
     res.render('calendar', { activePage: 'calendar' });
-});
-
-// Màn hình 3: Trang xem thông tin cá nhân dành riêng cho Student (hoặc Admin test POV Student)
-app.get('/student', requireAuth, requireRoles('admin', 'student'), async (req, res) => {
-    try {
-        let studentInfo = null;
-        let evalHistory = [];
-
-        if (req.user.studentId) {
-            const { data: st } = await supabaseAdmin
-                .from('students')
-                .select('*, groups(name)')
-                .eq('id', req.user.studentId)
-                .single();
-            studentInfo = st;
-
-            const { data: evals } = await supabaseAdmin
-                .from('evaluations')
-                .select('*')
-                .eq('student_id', req.user.studentId)
-                .order('eval_date', { ascending: false })
-                .limit(20);
-            evalHistory = evals || [];
-        }
-
-        // Nếu là Admin đang giả lập POV student, lấy thêm danh sách HS để Admin chọn xem thử từng em
-        let allStudentsForAdmin = [];
-        if (req.user.realRole === 'admin') {
-            const { data: list } = await supabaseAdmin
-                .from('students')
-                .select('id, full_name, group_id')
-                .eq('is_active', true)
-                .order('group_id', { ascending: true })
-                .order('position', { ascending: true });
-            allStudentsForAdmin = list || [];
-        }
-
-        res.render('student-dashboard', {
-            activePage: 'student',
-            studentInfo,
-            evalHistory,
-            allStudentsForAdmin
-        });
-    } catch (err) {
-        console.error('Lỗi tải trang student:', err);
-        res.status(500).send('Lỗi tải dữ liệu học sinh.');
-    }
 });
 
 // API Routes

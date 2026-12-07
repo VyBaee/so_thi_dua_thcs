@@ -101,6 +101,7 @@ export async function exportCurrentGroupExcel(appState) {
         showToast(`Chưa xuất được Excel: ${err.message}`, '⚠️');
     } finally {
         // Đang lưu lên DB thì bảng bị khóa: không mở nút lại
-        if (!document.getElementById('matrixTable').inert) button.disabled = false;
+        // Chế độ chỉ xem luôn có bảng bị khóa nhưng vẫn được xuất Excel
+        if (!document.getElementById('matrixTable').inert || document.body.dataset.readOnly === 'true') button.disabled = false;
     }
 }

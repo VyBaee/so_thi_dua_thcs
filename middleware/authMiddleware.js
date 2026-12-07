@@ -139,9 +139,9 @@ function requireRoles(...allowedRoles) {
             if (req.originalUrl.startsWith('/api/')) {
                 return res.status(403).json({ success: false, message: 'Bạn không có quyền thực hiện thao tác này.' });
             }
-            // Nếu là student cố truy cập trang quản lý, đẩy về trang cá nhân của student
+            // Học sinh vào nhầm trang quản lý thì về trang xem sổ chấm
             if (req.user.role === 'student') {
-                return res.redirect('/student');
+                return res.redirect('/');
             }
             return res.status(403).send('Không có quyền truy cập trang này.');
         }

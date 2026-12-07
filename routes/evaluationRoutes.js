@@ -5,6 +5,10 @@ const router = express.Router();
 const { supabaseAdmin } = require('../config/supabase');
 const { requireAuth, requireRoles } = require('../middleware/authMiddleware');
 const { parseEvaluationRequest, parseSheetQuery } = require('../validation/evaluationInput');
+const leaderService = require('../services/leaderService');
+
+// Học sinh vào được route ghi, nhưng chỉ khi là tổ trưởng và đúng tổ, đúng ngày (leaderService.checkWrite)
+const leaderWrite = [requireAuth, requireRoles('admin', 'teacher', 'student')];
 
 // Dùng chung công thức tính điểm với trình duyệt (public/js/evaluator.js là ES module)
 const evaluatorModule = import(pathToFileURL(path.join(__dirname, '../public/js/evaluator.js')).href);
@@ -59,8 +63,18 @@ router.get('/', requireAuth, requireRoles('admin', 'teacher', 'student'), async 
     }
 });
 
+// Trình duyệt hỏi mình được sửa tổ nào, ngày nào (admin/giáo viên: tất cả; tổ trưởng: tổ mình trong tuần này)
+router.get('/permissions', requireAuth, requireRoles('admin', 'teacher', 'student'), async (req, res) => {
+    try {
+        res.json({ success: true, ...(await leaderService.getPermissions(supabaseAdmin, req.user)) });
+    } catch (err) {
+        console.error('Lỗi tải quyền nhập điểm:', err);
+        res.status(500).json({ success: false, message: 'Không tải được quyền nhập điểm.' });
+    }
+});
+
 // Lưu kết quả chấm thi đua của 1 tổ vào bảng evaluations trên Supabase
-router.post('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
+router.post('/', ...leaderWrite, async (req, res) => {
     const input = parseEvaluationRequest(req.body);
     if (input.error) {
         return res.status(400).json({ success: false, message: input.error });
@@ -68,6 +82,9 @@ router.post('/', requireAuth, requireRoles('admin', 'teacher'), async (req, res)
     const { date, note, groupId, members } = input;
 
     try {
+        const denied = await leaderService.checkWrite(supabaseAdmin, req.user, { groupId, date });
+        if (denied) return res.status(denied.status).json({ success: false, message: denied.message });
+
         const { evaluateMember, findInvalidScores, describeInvalidScores } = await evaluatorModule;
 
         const invalid = members.flatMap(m => findInvalidScores(m.scoreRawInput));

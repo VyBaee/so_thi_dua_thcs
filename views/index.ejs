@@ -3,7 +3,7 @@
 <head>
     <%- include('partials/head') %>
 </head>
-<body class="min-h-screen flex flex-col" data-user-id="<%= user.id %>"<%- (typeof readOnly !== 'undefined' && readOnly) ? ' data-read-only="true"' : '' %>>
+<body class="min-h-screen flex flex-col" data-user-id="<%= user.id %>"<%- (typeof readOnly !== 'undefined' && readOnly) ? ' data-student="true" data-read-only="true"' : '' %>>
 
     <!-- Thanh công cụ Header -->
     <%- include('partials/header') %>

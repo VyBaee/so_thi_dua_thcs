@@ -20,6 +20,9 @@ function isTemporaryAuthError(error) {
     return !error.status || error.status >= 500 || error.status === 429;
 }
 
+// Tài khoản bị admin khóa (banned_until còn hiệu lực): phiên đang mở cũng phải ngừng ngay
+const isBanned = user => Boolean(user?.banned_until) && new Date(user.banned_until).getTime() > Date.now();
+
 // Trả về user từ access token; nếu hết hạn thì làm mới bằng refresh token
 async function resolveAuthUser(req, res) {
     const accessToken = req.cookies?.sb_access_token;
@@ -27,13 +30,17 @@ async function resolveAuthUser(req, res) {
 
     if (accessToken) {
         const { data, error } = await supabaseAdmin.auth.getUser(accessToken);
-        if (!error && data?.user) return data.user;
+        if (!error && data?.user) {
+            if (isBanned(data.user)) { clearSessionCookies(res); return null; }
+            return data.user;
+        }
         if (error && isTemporaryAuthError(error)) throw error;
     }
 
     if (refreshToken) {
         const { data, error } = await refreshSession(refreshToken);
         if (!error && data?.session && data.user) {
+            if (isBanned(data.user)) { clearSessionCookies(res); return null; }
             setSessionCookies(res, data.session);
             return data.user;
         }

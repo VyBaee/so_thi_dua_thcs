@@ -87,6 +87,15 @@ function roleSelectHtml(row) {
     return `<select data-role ${disabled ? 'disabled' : ''} class="border border-slate-300 rounded-lg px-2 py-1 text-sm bg-white cursor-pointer disabled:opacity-60 disabled:cursor-default">${options}</select>`;
 }
 
+// Tổ: học sinh đang học đổi được bằng ô chọn; giáo viên và học sinh đã nghỉ chỉ hiển thị
+function groupSelectHtml(row) {
+    if (row.kind !== 'student' || !row.active) return escapeHtml(row.groupName) || '-';
+    const options = state.groups.map(g =>
+        `<option value="${g.id}" ${g.id === row.groupId ? 'selected' : ''}>${escapeHtml(g.name)}</option>`
+    ).join('');
+    return `<select data-group ${state.busy.has(row.id) ? 'disabled' : ''} class="border border-slate-300 rounded-lg px-2 py-1 text-sm bg-white cursor-pointer disabled:opacity-60">${options}</select>`;
+}
+
 function actionsHtml(row) {
     const disabled = state.busy.has(row.id) ? 'disabled' : '';
     const btn = (action, label, extra = '') =>
@@ -105,7 +114,7 @@ function render() {
         return `
             <tr class="border-t border-slate-200" data-kind="${row.kind}" data-id="${escapeHtml(row.id)}">
                 <td class="px-3 py-1.5 font-medium">${escapeHtml(row.name)}</td>
-                <td class="px-3 py-1.5 text-slate-600">${escapeHtml(row.groupName) || '-'}</td>
+                <td class="px-3 py-1.5 text-slate-600">${groupSelectHtml(row)}</td>
                 <td class="px-3 py-1.5 text-slate-700">${row.account ? escapeHtml(row.account.email) : '-'}</td>
                 <td class="px-3 py-1.5">${roleSelectHtml(row)}</td>
                 <td class="px-3 py-1.5 ${st.cls}">${st.text}</td>
@@ -219,6 +228,22 @@ async function onRoleChange(student, value) {
     render();
 }
 
+// Chuyển học sinh sang tổ khác ngay trong bảng
+async function onGroupChange(student, value) {
+    const groupId = Number(value);
+    if (groupId === student.groupId) { render(); return; }
+    try {
+        const result = await runFor(student, () => callApi(`/api/accounts/${student.id}/group`, 'PUT', { groupId }));
+        student.groupId = result.groupId;
+        student.groupName = result.groupName;
+        if (result.wasLeader) student.isLeader = false;
+        showToast(`Đã chuyển ${student.name} sang ${result.groupName}.${result.wasLeader ? ' Em không còn là tổ trưởng tổ cũ.' : ''}`, '✅');
+    } catch (err) {
+        showToast(err.message, '⚠️');
+    }
+    render();
+}
+
 function createTeacher() {
     openTextPromptModal('Thêm giáo viên', '', async fullName => {
         try {
@@ -312,6 +337,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const select = event.target.closest('[data-role]');
         const row = select && rowFromEvent(event);
         if (row && row.kind === 'student') onRoleChange(row, select.value);
+    });
+
+    body.addEventListener('change', event => {
+        const select = event.target.closest('[data-group]');
+        const row = select && rowFromEvent(event);
+        if (row && row.kind === 'student') onGroupChange(row, select.value);
     });
 
     window.addEventListener('beforeunload', event => { if (state.issued.length > 0) event.preventDefault(); });

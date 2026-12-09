@@ -18,7 +18,7 @@ function generatePassword() {
 }
 
 // Email theo tên: Nguyễn Minh Anh -> nmanh@thcs.edu.vn (chữ cái đầu của họ và tên đệm + tên, không dấu).
-// Trùng thì thêm số: nmanh2, nmanh3...
+// Trùng thì thêm số đếm từ 1: nmanh, nmanh1, nmanh2, ... nmanh10, nmanh11...
 function emailLocalPart(fullName) {
     const words = String(fullName || '')
         .normalize('NFD').replace(/[̀-ͯ]/g, '') // bỏ dấu
@@ -31,7 +31,7 @@ function emailLocalPart(fullName) {
     return words.slice(0, -1).map(w => w[0]).join('') + given;
 }
 
-const emailFor = (local, suffix = 1) => `${local}${suffix > 1 ? suffix : ''}@${EMAIL_DOMAIN}`;
+const emailFor = (local, n = 0) => `${local}${n > 0 ? n : ''}@${EMAIL_DOMAIN}`;
 
 const isLocked = user => Boolean(user?.banned_until) && new Date(user.banned_until).getTime() > Date.now();
 
@@ -106,9 +106,9 @@ async function createAuthAccount(db, { fullName, role, studentId = null }, makeP
     const local = emailLocalPart(fullName);
     const taken = await takenEmails(db);
 
-    let suffix = 1;
-    for (let attempt = 0; attempt < CREATE_ATTEMPTS + taken.size; attempt++, suffix++) {
-        const email = emailFor(local, suffix);
+    let n = 0; // 0: không số, rồi 1, 2, 3 ... 10, 11 ...
+    for (let attempt = 0; attempt < CREATE_ATTEMPTS + taken.size; attempt++, n++) {
+        const email = emailFor(local, n);
         if (taken.has(email)) continue;
 
         const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
@@ -235,7 +235,43 @@ async function setGroupLeader(db, body) {
     return { status: 200, body: { success: true, groupId, studentId } };
 }
 
+// Chuyển học sinh sang tổ khác (xếp cuối tổ mới). Đang là tổ trưởng tổ cũ thì thôi làm tổ trưởng.
+async function setStudentGroup(db, studentId, body) {
+    if (!isUuid(studentId)) return fail(400, 'Học sinh không hợp lệ.');
+    const groupId = Number(body?.groupId);
+    if (!Number.isInteger(groupId)) return fail(400, 'Tổ không hợp lệ.');
+
+    const { data: students, error: studentError } = await db
+        .from('students').select('id, group_id, is_active').eq('id', studentId);
+    if (studentError) throw studentError;
+    const student = students[0];
+    if (!student) return fail(404, 'Không tìm thấy học sinh.');
+    if (student.is_active === false) return fail(409, 'Học sinh này đã nghỉ học.');
+
+    const { data: groups, error: groupError } = await db.from('groups').select('id, name, leader_student_id').eq('id', groupId);
+    if (groupError) throw groupError;
+    if (!groups[0]) return fail(404, 'Không tìm thấy tổ.');
+    if (student.group_id === groupId) return { status: 200, body: { success: true, groupId, groupName: groups[0].name, wasLeader: false } };
+
+    const { data: members, error: membersError } = await db.from('students').select('id, position').eq('group_id', groupId);
+    if (membersError) throw membersError;
+    const position = members.reduce((max, m) => Math.max(max, Number(m.position) || 0), 0) + 1;
+
+    const { error } = await db.from('students').update({ group_id: groupId, position }).eq('id', studentId);
+    if (error) throw error;
+
+    const { data: oldGroup, error: oldError } = await db.from('groups').select('id, leader_student_id').eq('id', student.group_id);
+    if (oldError) throw oldError;
+    const wasLeader = oldGroup[0]?.leader_student_id === studentId;
+    if (wasLeader) {
+        const { error: clearError } = await db.from('groups').update({ leader_student_id: null }).eq('id', student.group_id);
+        if (clearError) throw clearError;
+    }
+    return { status: 200, body: { success: true, groupId, groupName: groups[0].name, wasLeader } };
+}
+
 module.exports = {
+    setStudentGroup,
     listAccounts, createAccount, resetPassword, setLocked,
     createTeacherAccount, listTeachers, resetTeacherPassword, setTeacherLocked,
     setGroupLeader, generatePassword, emailFor, emailLocalPart

@@ -233,6 +233,51 @@ function createTeacher() {
     }, 'Họ tên giáo viên, ví dụ: Nguyễn Văn A');
 }
 
+// Hộp thoại nhập họ tên + chọn tổ; email và mật khẩu tạm do hệ thống tự sinh
+function newStudent() {
+    document.getElementById('newStudentModal')?.remove();
+    const modal = document.createElement('div');
+    modal.id = 'newStudentModal';
+    modal.className = 'fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4';
+    modal.innerHTML = `
+        <form class="bg-white rounded-xl max-w-sm w-full p-4 shadow-xl border border-slate-200">
+            <h4 class="text-sm font-bold mb-3">Thêm học sinh và tạo tài khoản</h4>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="newStudentName">Họ và tên</label>
+            <input type="text" id="newStudentName" maxlength="100" required placeholder="Ví dụ: Nguyễn Minh Anh" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg mb-3">
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="newStudentGroup">Tổ</label>
+            <select id="newStudentGroup" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg mb-2 bg-white">
+                ${state.groups.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('')}
+            </select>
+            <p class="text-xs text-slate-500 mb-3">Email và mật khẩu tạm sẽ tự tạo, hiện ở khung phía trên sau khi thêm.</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" data-cancel class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer">Hủy</button>
+                <button type="submit" class="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg cursor-pointer disabled:opacity-50">Thêm và tạo tài khoản</button>
+            </div>
+        </form>`;
+    document.body.appendChild(modal);
+    const form = modal.querySelector('form');
+    const input = $('newStudentName');
+    input.focus();
+    modal.querySelector('[data-cancel]').onclick = () => modal.remove();
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const fullName = input.value.trim();
+        if (!fullName) return;
+        const submit = form.querySelector('[type=submit]');
+        submit.disabled = true;
+        try {
+            const result = await callApi('/api/accounts/new-student', 'POST', { fullName, groupId: Number($('newStudentGroup').value) });
+            modal.remove();
+            remember({ name: result.name, groupName: result.groupName }, result);
+            await load();
+            showToast(`Đã thêm ${result.name} vào ${result.groupName}. Hãy ghi lại mật khẩu ở khung trên.`, '✅');
+        } catch (err) {
+            submit.disabled = false;
+            showToast(err.message, '⚠️');
+        }
+    });
+}
+
 async function createAll() {
     const todo = state.students.filter(s => !s.account && s.active);
     if (todo.length === 0) return;
@@ -289,6 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ['filterRole', 'filterGroup', 'filterStatus'].forEach(id => $(id).addEventListener('change', render));
     $('btnClearFilters').addEventListener('click', clearFilters);
     $('btnCreateAll').addEventListener('click', createAll);
+    $('btnNewStudent').addEventListener('click', newStudent);
     if (isAdmin) $('btnCreateTeacher').addEventListener('click', createTeacher);
     $('btnExportIssued').addEventListener('click', exportIssued);
     $('btnClearIssued').addEventListener('click', () => {

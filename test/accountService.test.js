@@ -27,6 +27,7 @@ function fakeDb({ students = [], profiles = [], authUsers = [], failProfileInser
                 eq(col, v) { filters.push(r => r[col] === v); return b; },
                 order() { return b; },
                 insert(row) { op = 'insert'; payload = row; return b; },
+                delete() { op = 'delete'; return b; },
                 update(attrs) { op = 'update'; payload = attrs; return b; },
                 then(resolve, reject) {
                     let result;
@@ -34,9 +35,17 @@ function fakeDb({ students = [], profiles = [], authUsers = [], failProfileInser
                         for (const r of state[name].filter(r => filters.every(f => f(r)))) Object.assign(r, payload);
                         state.groupUpdates = (state.groupUpdates || 0) + 1;
                         result = { data: null, error: null };
+                    } else if (op === 'delete') {
+                        state[name] = state[name].filter(r => !filters.every(f => f(r)));
+                        result = { data: null, error: null };
                     } else if (op === 'insert') {
-                        if (failProfileInsert) result = { data: null, error: new Error('insert hỏng') };
-                        else { state.profiles.push({ ...payload }); result = { data: null, error: null }; }
+                        if (failProfileInsert && name === 'profiles') result = { data: null, error: new Error('insert hỏng') };
+                        else {
+                            const row = { ...payload };
+                            if (name === 'students') Object.assign(row, { id: uuid(++counter), ...row });
+                            state[name].push(row);
+                            result = { data: [{ ...row }], error: null };
+                        }
                     } else {
                         const rows = state[name].filter(r => filters.every(f => f(r)));
                         result = { data: rows.map(r => ({ ...r })), error: null };
@@ -267,3 +276,36 @@ test('đếm số khi trùng qua cả 10, 11, 12: nmanh, nmanh1 ... nmanh9, nman
     assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'nmanh11@thcs.edu.vn');
 });
 
+
+test('thêm học sinh mới + tài khoản: vào cuối tổ đã chọn, email tự sinh, trả mật khẩu một lần', async () => {
+    const db = fakeDb({ students: [{ id: S1, full_name: 'An', group_id: 2, position: 3 }] });
+    const res = await service.createStudentWithAccount(db, { fullName: '  Nguyễn   Minh Anh ', groupId: 2 }, fixed);
+    assert.deepEqual([res.status, res.body.email, res.body.password, res.body.groupName, res.body.name], [200, 'nmanh@thcs.edu.vn', 'Pass1234ab', 'Tổ 2', 'Nguyễn Minh Anh']);
+    const student = db.state.students.find(s => s.full_name === 'Nguyễn Minh Anh');
+    assert.deepEqual([student.group_id, student.position, student.is_active], [2, 4, true]);
+    const profile = db.state.profiles.find(p => p.email === 'nmanh@thcs.edu.vn');
+    assert.deepEqual([profile.role, profile.student_id, profile.must_change_password], ['student', student.id, true]);
+});
+
+test('thêm học sinh mới: dữ liệu sai bị từ chối, tạo tài khoản lỗi thì không để lại học sinh', async () => {
+    const db = fakeDb({ students: [] });
+    assert.equal((await service.createStudentWithAccount(db, { fullName: ' ', groupId: 1 }, fixed)).status, 400);
+    assert.equal((await service.createStudentWithAccount(db, { fullName: 'An', groupId: 'x' }, fixed)).status, 400);
+    assert.equal((await service.createStudentWithAccount(db, { fullName: 'An', groupId: 9 }, fixed)).status, 404);
+    assert.equal(db.state.students.length, 0);
+
+    const broken = fakeDb({ students: [], failProfileInsert: true });
+    await assert.rejects(service.createStudentWithAccount(broken, { fullName: 'An', groupId: 1 }, fixed));
+    assert.equal(broken.state.students.length, 0); // đã xóa học sinh vừa thêm
+});
+
+test('danh sách tài khoản: học sinh xếp theo tổ từ tổ 1, rồi thứ tự trong tổ; học sinh chưa có tổ xuống cuối', async () => {
+    const db = fakeDb({ students: [
+        { id: S1, full_name: 'Hà', group_id: 2, position: 1 },
+        { id: S2, full_name: 'Bình', group_id: 1, position: 2 },
+        { id: S3, full_name: 'An', group_id: 1, position: 1 },
+        { id: uuid(9), full_name: 'Lạc', group_id: null, position: 1 }
+    ] });
+    const res = await service.listAccounts(db);
+    assert.deepEqual(res.body.students.map(s => s.name), ['An', 'Bình', 'Hà', 'Lạc']);
+});

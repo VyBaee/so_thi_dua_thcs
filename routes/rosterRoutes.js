@@ -68,33 +68,6 @@ router.post('/save', requireAuth, requireRoles('admin', 'teacher'), async (req, 
     }
 });
 
-// Thêm học sinh mới chuyển đến vào tổ chỉ định
-router.post('/students', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
-    const { full_name, group_id } = req.body;
-    if (!full_name || !group_id) {
-        return res.status(400).json({ success: false, message: 'Thiếu tên học sinh hoặc tổ.' });
-    }
-
-    try {
-        const { data, error } = await supabaseAdmin
-            .from('students')
-            .insert([{
-                full_name: full_name.trim(),
-                group_id: Number(group_id),
-                position: 999,
-                is_active: true
-            }])
-            .select()
-            .single();
-
-        if (error) throw error;
-        res.json({ success: true, student: data, message: `Đã thêm "${data.full_name}" vào Tổ ${group_id}.` });
-    } catch (err) {
-        console.error('Lỗi thêm học sinh:', err);
-        res.status(500).json({ success: false, message: 'Không thể thêm học sinh mới.' });
-    }
-});
-
 // Đổi tên học sinh
 router.patch('/students/:id', requireAuth, requireRoles('admin', 'teacher'), async (req, res) => {
     const fullName = typeof req.body?.full_name === 'string' ? req.body.full_name.trim() : '';

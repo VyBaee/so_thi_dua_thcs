@@ -231,40 +231,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btnSaveRoster').addEventListener('click', saveRosterToSupabase);
 
-    // Modal thêm học sinh mới chuyển đến
-    const addModal = document.getElementById('addStudentModal');
-    const closeAddModal = () => {
-        addModal.classList.add('hidden');
-        addModal.classList.remove('flex');
-    };
-
-    document.getElementById('btnOpenAddStudent').addEventListener('click', () => {
-        if (blockedByUnsavedChanges()) return;
-        document.getElementById('newStudentName').value = '';
-        addModal.classList.remove('hidden');
-        addModal.classList.add('flex');
-        document.getElementById('newStudentName').focus();
-    });
-
-    document.getElementById('btnCancelAddStudent').addEventListener('click', closeAddModal);
-
-    const confirmAddBtn = document.getElementById('btnConfirmAddStudent');
-    confirmAddBtn.addEventListener('click', async () => {
-        const fullName = document.getElementById('newStudentName').value.trim();
-        const groupId = document.getElementById('newStudentGroup').value;
-        if (!fullName || blockedByUnsavedChanges()) return;
-
-        confirmAddBtn.disabled = true; // tránh bấm đúp tạo hai học sinh
-        const data = await callRosterApi('/api/roster/students',
-            { method: 'POST', body: { full_name: fullName, group_id: groupId } }, 'Không thể thêm học sinh.');
-        confirmAddBtn.disabled = false;
-        if (!data) return;
-
-        closeAddModal();
-        showToast(data.message, '👤');
-        await fetchRoster();
-    });
-
     // Đổi tên & đánh dấu học sinh chuyển đi
     document.getElementById('rosterBoard').addEventListener('click', async (e) => {
         const renameBtn = e.target.closest('button[data-rename-id]');

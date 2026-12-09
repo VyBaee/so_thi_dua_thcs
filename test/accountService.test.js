@@ -82,37 +82,48 @@ test('mật khẩu tạm: đủ dài, không có ký tự dễ nhầm, mỗi l�
     assert.ok(seen.size > 45);
 });
 
-test('email nội bộ: hs001@thcs.edu.vn và đọc ngược số thứ tự', () => {
-    assert.equal(service.emailFor(1), 'hs001@thcs.edu.vn');
-    assert.equal(service.emailFor(42), 'hs042@thcs.edu.vn');
-    assert.equal(service.numberOf('HS007@lop.local'), 7);              // đọc được cả tên miền cũ
-    assert.equal(service.numberOf('gv012@thcs.edu.vn', 'gv'), 12);
-    assert.equal(service.numberOf('gv012@thcs.edu.vn'), 0);            // khác tiền tố thì không tính
-    assert.equal(service.numberOf('giaovien@truong.vn'), 0);
+test('email theo tên: chữ cái đầu của họ và tên đệm + tên, không dấu, viết thường', () => {
+    const local = service.emailLocalPart;
+    assert.equal(local('Nguyễn Minh Anh'), 'nmanh');
+    assert.equal(local('Trần Thị Thu Hà'), 'tttha');
+    assert.equal(local('Đặng Quốc Đạt'), 'dqdat');
+    assert.equal(local('Lê Văn A'), 'lva');
+    assert.equal(local('  Phạm   Hương  '), 'phuong');
+    assert.equal(local('An'), 'an');                       // chỉ có tên
+    assert.equal(local('Nguyễn-Văn Bình'), 'nvbinh');       // dấu gạch nối coi như khoảng cách
+    assert.equal(local('O\'Brien Tuấn'), 'obtuan');
+    assert.equal(local('123 ???'), 'user');                // không có chữ cái nào
+    assert.equal(service.emailFor('nmanh'), 'nmanh@thcs.edu.vn');
+    assert.equal(service.emailFor('nmanh', 2), 'nmanh2@thcs.edu.vn');
 });
 
-test('tạo tài khoản: email hs001, tạo cả hồ sơ student gắn đúng học sinh, trả mật khẩu một lần', async () => {
-    const db = base();
+test('tạo tài khoản học sinh: email theo tên, tạo cả hồ sơ student gắn đúng học sinh, trả mật khẩu một lần', async () => {
+    const db = fakeDb({ students: [{ id: S1, full_name: 'Nguyễn Minh Anh' }] });
     const res = await service.createAccount(db, { studentId: S1 }, fixed);
     assert.equal(res.status, 200);
-    assert.deepEqual([res.body.email, res.body.password], ['hs001@thcs.edu.vn', 'Pass1234ab']);
+    assert.deepEqual([res.body.email, res.body.password], ['nmanh@thcs.edu.vn', 'Pass1234ab']);
     assert.equal(db.state.created[0].email_confirm, true);
-    assert.deepEqual(db.state.profiles.map(p => [p.email, p.role, p.student_id, p.full_name]), [['hs001@thcs.edu.vn', 'student', S1, 'An']]);
+    assert.deepEqual(db.state.profiles.map(p => [p.email, p.role, p.student_id, p.full_name]), [['nmanh@thcs.edu.vn', 'student', S1, 'Nguyễn Minh Anh']]);
     assert.ok(!JSON.stringify(db.state.profiles).includes('Pass1234ab')); // mật khẩu không được lưu
-    assert.equal(db.state.profiles[0].must_change_password, true); // lần đầu đăng nhập phải đổi mật khẩu tạm
+    assert.equal(db.state.profiles[0].must_change_password, true);       // lần đầu đăng nhập phải đổi mật khẩu tạm
 });
 
-test('số thứ tự tiếp theo dựa trên số lớn nhất đã dùng, kể cả khi có khoảng trống', async () => {
+test('trùng tên thì thêm số: nmanh, nmanh2, nmanh3 (kể cả khi trùng với tài khoản cũ có tên miền khác không ảnh hưởng)', async () => {
     const db = fakeDb({
-        students: [{ id: S1, full_name: 'An' }],
-        profiles: [{ id: uuid(1), email: 'hs001@thcs.edu.vn', role: 'student', student_id: GONE }, { id: uuid(2), email: 'hs007@lop.local', role: 'student', student_id: uuid(99) }, { id: uuid(3), email: 'gv@truong.vn', role: 'teacher', student_id: null }]
+        students: [{ id: S1, full_name: 'Nguyễn Minh Anh' }, { id: S2, full_name: 'Ngô Mai Anh' }, { id: S3, full_name: 'Nguyễn Mai Anh' }],
+        profiles: [
+            { id: uuid(1), email: 'nmanh@thcs.edu.vn', role: 'student', student_id: GONE },
+            { id: uuid(2), email: 'NMANH2@thcs.edu.vn', role: 'teacher', student_id: null },   // không phân biệt hoa thường
+            { id: uuid(3), email: 'nmanh3@lop.local', role: 'student', student_id: uuid(99) } // tên miền khác: không chiếm chỗ
+        ]
     });
-    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'hs008@thcs.edu.vn');
+    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'nmanh3@thcs.edu.vn');
+    assert.equal((await service.createAccount(db, { studentId: S2 }, fixed)).body.email, 'nmanh4@thcs.edu.vn');
 });
 
-test('email bị lấy mất giữa chừng thì thử số kế tiếp', async () => {
-    const db = fakeDb({ students: [{ id: S1, full_name: 'An' }], takenEmails: ['hs001@thcs.edu.vn', 'hs002@thcs.edu.vn'] });
-    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'hs003@thcs.edu.vn');
+test('email bị lấy mất giữa chừng (có trong Auth mà chưa có hồ sơ) thì thử số kế tiếp', async () => {
+    const db = fakeDb({ students: [{ id: S1, full_name: 'An' }], takenEmails: ['an@thcs.edu.vn', 'an2@thcs.edu.vn'] });
+    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'an3@thcs.edu.vn');
 });
 
 test('học sinh đã có tài khoản, đã nghỉ, không tồn tại hoặc id sai: không tạo gì', async () => {
@@ -180,13 +191,13 @@ test('danh sách: học sinh chưa có tài khoản có account null, kèm tên 
     ]);
 });
 
-test('tạo tài khoản giáo viên: gv001, vai trò teacher, không gắn học sinh; số thứ tự gv độc lập với hs', async () => {
-    const db = fakeDb({ profiles: [{ id: uuid(1), email: 'hs005@thcs.edu.vn', role: 'student', student_id: S1 }] });
+test('tạo tài khoản giáo viên: email theo tên, vai trò teacher, không gắn học sinh', async () => {
+    const db = fakeDb();
     const res = await service.createTeacherAccount(db, { fullName: '  Nguyễn   Văn A ' }, fixed);
-    assert.deepEqual([res.status, res.body.email, res.body.password], [200, 'gv001@thcs.edu.vn', 'Pass1234ab']);
-    const profile = db.state.profiles.find(p => p.email === 'gv001@thcs.edu.vn');
+    assert.deepEqual([res.status, res.body.email, res.body.password], [200, 'nva@thcs.edu.vn', 'Pass1234ab']);
+    const profile = db.state.profiles.find(p => p.email === 'nva@thcs.edu.vn');
     assert.deepEqual([profile.role, profile.student_id, profile.full_name], ['teacher', null, 'Nguyễn Văn A']);
-    assert.equal((await service.createTeacherAccount(db, { fullName: 'Trần B' }, fixed)).body.email, 'gv002@thcs.edu.vn');
+    assert.equal((await service.createTeacherAccount(db, { fullName: 'Nguyễn Văn A' }, fixed)).body.email, 'nva2@thcs.edu.vn'); // trùng tên
     assert.equal((await service.createTeacherAccount(db, { fullName: '  ' }, fixed)).status, 400);
     assert.equal((await service.createTeacherAccount(db, { fullName: 'x'.repeat(101) }, fixed)).status, 400);
 });

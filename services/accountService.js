@@ -17,13 +17,21 @@ function generatePassword() {
     return out;
 }
 
-// Email nội bộ: hs001@thcs.edu.vn (học sinh), gv001@thcs.edu.vn (giáo viên)
-const emailFor = (number, prefix = 'hs') => `${prefix}${String(number).padStart(3, '0')}@${EMAIL_DOMAIN}`;
-// Số thứ tự đã dùng, không phân biệt tên miền, để tài khoản cũ (vd hs001@lop.local) không bị trùng số
-const numberOf = (email, prefix = 'hs') => {
-    const match = new RegExp(`^${prefix}(\\d+)@`).exec(String(email || '').toLowerCase());
-    return match ? Number(match[1]) : 0;
-};
+// Email theo tên: Nguyễn Minh Anh -> nmanh@thcs.edu.vn (chữ cái đầu của họ và tên đệm + tên, không dấu).
+// Trùng thì thêm số: nmanh2, nmanh3...
+function emailLocalPart(fullName) {
+    const words = String(fullName || '')
+        .normalize('NFD').replace(/[̀-ͯ]/g, '') // bỏ dấu
+        .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .filter(Boolean);
+    if (words.length === 0) return 'user';
+    const given = words[words.length - 1]; // tên gọi là từ cuối
+    return words.slice(0, -1).map(w => w[0]).join('') + given;
+}
+
+const emailFor = (local, suffix = 1) => `${local}${suffix > 1 ? suffix : ''}@${EMAIL_DOMAIN}`;
 
 const isLocked = user => Boolean(user?.banned_until) && new Date(user.banned_until).getTime() > Date.now();
 
@@ -82,25 +90,30 @@ async function listAccounts(db) {
     };
 }
 
-async function nextNumber(db, prefix) {
-    const { data, error } = await db.from('profiles').select('email');
-    if (error) throw error;
-    return data.reduce((max, p) => Math.max(max, numberOf(p.email, prefix)), 0) + 1;
-}
-
 const isDuplicateEmail = error =>
     error && (error.status === 422 || /already|registered|exists|duplicate/i.test(error.message || ''));
 
-// Tạo tài khoản đăng nhập + hồ sơ. Lỗi giữa chừng thì xóa tài khoản đăng nhập vừa tạo.
-async function createAuthAccount(db, { prefix, fullName, role, studentId = null }, makePassword) {
-    const password = makePassword();
-    let number = await nextNumber(db, prefix);
+// Email đã có trong hồ sơ (không phân biệt hoa thường)
+async function takenEmails(db) {
+    const { data, error } = await db.from('profiles').select('email');
+    if (error) throw error;
+    return new Set(data.map(p => String(p.email || '').toLowerCase()));
+}
 
-    for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++, number++) {
-        const email = emailFor(number, prefix);
+// Tạo tài khoản đăng nhập + hồ sơ. Lỗi giữa chừng thì xóa tài khoản đăng nhập vừa tạo.
+async function createAuthAccount(db, { fullName, role, studentId = null }, makePassword) {
+    const password = makePassword();
+    const local = emailLocalPart(fullName);
+    const taken = await takenEmails(db);
+
+    let suffix = 1;
+    for (let attempt = 0; attempt < CREATE_ATTEMPTS + taken.size; attempt++, suffix++) {
+        const email = emailFor(local, suffix);
+        if (taken.has(email)) continue;
+
         const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
         if (error) {
-            if (isDuplicateEmail(error)) continue; // số này đã bị người khác lấy, thử số kế tiếp
+            if (isDuplicateEmail(error)) continue; // email này đã bị người khác lấy, thử số kế tiếp
             throw error;
         }
 
@@ -129,7 +142,7 @@ async function createAccount(db, body, makePassword = generatePassword) {
     if (student.is_active === false) return fail(409, 'Học sinh này đã nghỉ, không tạo tài khoản.');
     if (await studentProfile(db, studentId)) return fail(409, 'Học sinh này đã có tài khoản.');
 
-    return createAuthAccount(db, { prefix: 'hs', fullName: student.full_name, role: 'student', studentId }, makePassword);
+    return createAuthAccount(db, { fullName: student.full_name, role: 'student', studentId }, makePassword);
 }
 
 // ----- Tài khoản giáo viên: chỉ admin gọi (route chặn) -----
@@ -137,7 +150,7 @@ async function createAccount(db, body, makePassword = generatePassword) {
 async function createTeacherAccount(db, body, makePassword = generatePassword) {
     const fullName = typeof body?.fullName === 'string' ? body.fullName.trim().replace(/\s+/g, ' ') : '';
     if (!fullName || fullName.length > 100) return fail(400, 'Họ tên giáo viên phải có từ 1 đến 100 ký tự.');
-    return createAuthAccount(db, { prefix: 'gv', fullName, role: 'teacher' }, makePassword);
+    return createAuthAccount(db, { fullName, role: 'teacher' }, makePassword);
 }
 
 async function listTeachers(db) {
@@ -225,5 +238,5 @@ async function setGroupLeader(db, body) {
 module.exports = {
     listAccounts, createAccount, resetPassword, setLocked,
     createTeacherAccount, listTeachers, resetTeacherPassword, setTeacherLocked,
-    setGroupLeader, generatePassword, emailFor, numberOf
+    setGroupLeader, generatePassword, emailFor, emailLocalPart
 };

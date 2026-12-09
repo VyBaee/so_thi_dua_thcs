@@ -94,7 +94,8 @@ test('email theo tên: chữ cái đầu của họ và tên đệm + tên, khô
     assert.equal(local('O\'Brien Tuấn'), 'obtuan');
     assert.equal(local('123 ???'), 'user');                // không có chữ cái nào
     assert.equal(service.emailFor('nmanh'), 'nmanh@thcs.edu.vn');
-    assert.equal(service.emailFor('nmanh', 2), 'nmanh2@thcs.edu.vn');
+    assert.equal(service.emailFor('nmanh', 1), 'nmanh1@thcs.edu.vn');
+    assert.equal(service.emailFor('nmanh', 12), 'nmanh12@thcs.edu.vn');
 });
 
 test('tạo tài khoản học sinh: email theo tên, tạo cả hồ sơ student gắn đúng học sinh, trả mật khẩu một lần', async () => {
@@ -108,7 +109,7 @@ test('tạo tài khoản học sinh: email theo tên, tạo cả hồ sơ studen
     assert.equal(db.state.profiles[0].must_change_password, true);       // lần đầu đăng nhập phải đổi mật khẩu tạm
 });
 
-test('trùng tên thì thêm số: nmanh, nmanh2, nmanh3 (kể cả khi trùng với tài khoản cũ có tên miền khác không ảnh hưởng)', async () => {
+test('trùng tên thì thêm số: nmanh, nmanh1, nmanh2 ... (kể cả khi trùng với tài khoản cũ có tên miền khác không ảnh hưởng)', async () => {
     const db = fakeDb({
         students: [{ id: S1, full_name: 'Nguyễn Minh Anh' }, { id: S2, full_name: 'Ngô Mai Anh' }, { id: S3, full_name: 'Nguyễn Mai Anh' }],
         profiles: [
@@ -117,13 +118,13 @@ test('trùng tên thì thêm số: nmanh, nmanh2, nmanh3 (kể cả khi trùng v
             { id: uuid(3), email: 'nmanh3@lop.local', role: 'student', student_id: uuid(99) } // tên miền khác: không chiếm chỗ
         ]
     });
-    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'nmanh3@thcs.edu.vn');
-    assert.equal((await service.createAccount(db, { studentId: S2 }, fixed)).body.email, 'nmanh4@thcs.edu.vn');
+    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'nmanh1@thcs.edu.vn'); // số đầu tiên là 1
+    assert.equal((await service.createAccount(db, { studentId: S2 }, fixed)).body.email, 'nmanh3@thcs.edu.vn'); // bỏ qua 2 đã có
 });
 
 test('email bị lấy mất giữa chừng (có trong Auth mà chưa có hồ sơ) thì thử số kế tiếp', async () => {
-    const db = fakeDb({ students: [{ id: S1, full_name: 'An' }], takenEmails: ['an@thcs.edu.vn', 'an2@thcs.edu.vn'] });
-    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'an3@thcs.edu.vn');
+    const db = fakeDb({ students: [{ id: S1, full_name: 'An' }], takenEmails: ['an@thcs.edu.vn', 'an1@thcs.edu.vn'] });
+    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'an2@thcs.edu.vn');
 });
 
 test('học sinh đã có tài khoản, đã nghỉ, không tồn tại hoặc id sai: không tạo gì', async () => {
@@ -197,7 +198,7 @@ test('tạo tài khoản giáo viên: email theo tên, vai trò teacher, không 
     assert.deepEqual([res.status, res.body.email, res.body.password], [200, 'nva@thcs.edu.vn', 'Pass1234ab']);
     const profile = db.state.profiles.find(p => p.email === 'nva@thcs.edu.vn');
     assert.deepEqual([profile.role, profile.student_id, profile.full_name], ['teacher', null, 'Nguyễn Văn A']);
-    assert.equal((await service.createTeacherAccount(db, { fullName: 'Nguyễn Văn A' }, fixed)).body.email, 'nva2@thcs.edu.vn'); // trùng tên
+    assert.equal((await service.createTeacherAccount(db, { fullName: 'Nguyễn Văn A' }, fixed)).body.email, 'nva1@thcs.edu.vn'); // trùng tên
     assert.equal((await service.createTeacherAccount(db, { fullName: '  ' }, fixed)).status, 400);
     assert.equal((await service.createTeacherAccount(db, { fullName: 'x'.repeat(101) }, fixed)).status, 400);
 });
@@ -258,3 +259,11 @@ test('danh sách học sinh đánh dấu tổ trưởng; học sinh đã chuyể
     assert.deepEqual(list.students.map(s => [s.name, s.isLeader]), [['An', true], ['Bình', false]]);
     assert.deepEqual(list.groups, [{ id: 1, name: 'Tổ 1' }, { id: 2, name: 'Tổ 2' }]);
 });
+
+test('đếm số khi trùng qua cả 10, 11, 12: nmanh, nmanh1 ... nmanh9, nmanh10, nmanh11', async () => {
+    const db = fakeDb({ students: [{ id: S1, full_name: 'Nguyễn Minh Anh' }] });
+    const taken = ['nmanh', ...Array.from({ length: 10 }, (_, i) => `nmanh${i + 1}`)];
+    db.state.profiles.push(...taken.map((e, i) => ({ id: uuid(200 + i), email: `${e}@thcs.edu.vn`, role: 'student', student_id: GONE })));
+    assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'nmanh11@thcs.edu.vn');
+});
+

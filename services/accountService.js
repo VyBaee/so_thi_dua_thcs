@@ -18,7 +18,7 @@ function generatePassword() {
 }
 
 // Email theo tên: Nguyễn Minh Anh -> nmanh@thcs.edu.vn (chữ cái đầu của họ và tên đệm + tên, không dấu).
-// Trùng thì thêm số: nmanh2, nmanh3...
+// Trùng thì thêm số đếm từ 1: nmanh, nmanh1, nmanh2, ... nmanh10, nmanh11...
 function emailLocalPart(fullName) {
     const words = String(fullName || '')
         .normalize('NFD').replace(/[̀-ͯ]/g, '') // bỏ dấu
@@ -31,7 +31,7 @@ function emailLocalPart(fullName) {
     return words.slice(0, -1).map(w => w[0]).join('') + given;
 }
 
-const emailFor = (local, suffix = 1) => `${local}${suffix > 1 ? suffix : ''}@${EMAIL_DOMAIN}`;
+const emailFor = (local, n = 0) => `${local}${n > 0 ? n : ''}@${EMAIL_DOMAIN}`;
 
 const isLocked = user => Boolean(user?.banned_until) && new Date(user.banned_until).getTime() > Date.now();
 
@@ -106,9 +106,9 @@ async function createAuthAccount(db, { fullName, role, studentId = null }, makeP
     const local = emailLocalPart(fullName);
     const taken = await takenEmails(db);
 
-    let suffix = 1;
-    for (let attempt = 0; attempt < CREATE_ATTEMPTS + taken.size; attempt++, suffix++) {
-        const email = emailFor(local, suffix);
+    let n = 0; // 0: không số, rồi 1, 2, 3 ... 10, 11 ...
+    for (let attempt = 0; attempt < CREATE_ATTEMPTS + taken.size; attempt++, n++) {
+        const email = emailFor(local, n);
         if (taken.has(email)) continue;
 
         const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });

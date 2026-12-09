@@ -41,7 +41,7 @@ async function getRangeData(db, query, maxDays) {
 
     const [rows, studentsResult, groupsResult] = await Promise.all([
         fetchEvaluations(db, from, to),
-        db.from('students').select('id, full_name, group_id, position, is_active').order('position', { ascending: true }),
+        db.from('students').select('id, full_name, group_id, position, is_active').order('group_id', { ascending: true }).order('position', { ascending: true }),
         db.from('groups').select('id, name').order('id', { ascending: true })
     ]);
     if (studentsResult.error) throw studentsResult.error;

@@ -56,8 +56,8 @@ async function studentProfile(db, studentId) {
 
 async function listAccounts(db) {
     const [students, groups, profiles, users] = await Promise.all([
-        db.from('students').select('id, full_name, group_id, position, is_active').order('group_id', { ascending: true }).order('position', { ascending: true }),
-        db.from('groups').select('id, name, leader_student_id'),
+        db.from('students').select('id, full_name, group_id, position, is_active'),
+        db.from('groups').select('id, name, leader_student_id').order('id', { ascending: true }),
         db.from('profiles').select('id, email, role, student_id').eq('role', 'student'),
         listAuthUsers(db)
     ]);
@@ -68,13 +68,19 @@ async function listAccounts(db) {
     const authById = new Map(users.map(u => [u.id, u]));
     const profileByStudent = new Map(profiles.data.filter(p => p.student_id).map(p => [p.student_id, p]));
 
+    // Danh sách học sinh theo tổ, bắt đầu từ tổ 1; trong tổ theo thứ tự sắp xếp, rồi theo tên
+    const groupOrder = new Map(groups.data.map((g, i) => [g.id, i]));
+    const rank = s => (groupOrder.has(s.group_id) ? groupOrder.get(s.group_id) : groupOrder.size);
+    const sorted = [...students.data].sort((a, b) =>
+        rank(a) - rank(b) || (a.position ?? 0) - (b.position ?? 0) || String(a.full_name).localeCompare(String(b.full_name), 'vi'));
+
     return {
         status: 200,
         body: {
             success: true,
             emailDomain: EMAIL_DOMAIN,
             groups: groups.data.map(g => ({ id: g.id, name: g.name })),
-            students: students.data.map(s => {
+            students: sorted.map(s => {
                 const profile = profileByStudent.get(s.id);
                 return {
                     id: s.id,
@@ -130,6 +136,40 @@ async function createAuthAccount(db, { fullName, role, studentId = null }, makeP
     return fail(409, 'Không tìm được email trống cho tài khoản mới. Hãy thử lại.');
 }
 
+// Thêm học sinh mới vào tổ và tạo luôn tài khoản. Tạo tài khoản lỗi thì xóa học sinh vừa thêm.
+async function createStudentWithAccount(db, body, makePassword = generatePassword) {
+    const fullName = typeof body?.fullName === 'string' ? body.fullName.trim().replace(/\s+/g, ' ') : '';
+    if (!fullName || fullName.length > 100) return fail(400, 'Họ tên học sinh phải có từ 1 đến 100 ký tự.');
+    const groupId = Number(body?.groupId);
+    if (!Number.isInteger(groupId)) return fail(400, 'Hãy chọn tổ cho học sinh.');
+
+    const { data: groups, error: groupError } = await db.from('groups').select('id, name').eq('id', groupId);
+    if (groupError) throw groupError;
+    if (!groups[0]) return fail(404, 'Không tìm thấy tổ.');
+
+    const { data: members, error: membersError } = await db.from('students').select('id, position').eq('group_id', groupId);
+    if (membersError) throw membersError;
+    const position = members.reduce((max, m) => Math.max(max, Number(m.position) || 0), 0) + 1; // xếp cuối tổ
+
+    const { data: created, error: insertError } = await db
+        .from('students').insert({ full_name: fullName, group_id: groupId, position, is_active: true }).select('id');
+    if (insertError) throw insertError;
+    const studentId = created[0].id;
+
+    let result;
+    try {
+        result = await createAccount(db, { studentId }, makePassword);
+    } catch (err) {
+        await db.from('students').delete().eq('id', studentId);
+        throw err;
+    }
+    if (result.status !== 200) {
+        await db.from('students').delete().eq('id', studentId);
+        return result;
+    }
+    return { status: 200, body: { ...result.body, studentId, name: fullName, groupId, groupName: groups[0].name } };
+}
+
 async function createAccount(db, body, makePassword = generatePassword) {
     const studentId = body?.studentId;
     if (!isUuid(studentId)) return fail(400, 'Thiếu học sinh cần tạo tài khoản.');
@@ -166,6 +206,7 @@ async function listTeachers(db) {
             success: true,
             teachers: profiles.data
                 .filter(p => p.role === 'teacher')
+                .sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'vi'))
                 .map(p => ({ id: p.id, name: p.full_name, email: p.email, locked: isLocked(authById.get(p.id)) }))
         }
     };
@@ -236,7 +277,7 @@ async function setGroupLeader(db, body) {
 }
 
 module.exports = {
-    listAccounts, createAccount, resetPassword, setLocked,
+    listAccounts, createAccount, createStudentWithAccount, resetPassword, setLocked,
     createTeacherAccount, listTeachers, resetTeacherPassword, setTeacherLocked,
     setGroupLeader, generatePassword, emailFor, emailLocalPart
 };

@@ -23,6 +23,7 @@ function handle(action, failMessage) {
 
 const db = supabaseAdmin;
 router.get('/', ...staff, handle(() => service.listAccounts(db), 'Không tải được danh sách tài khoản.'));
+router.post('/new-student', ...staff, handle(req => service.createStudentWithAccount(db, req.body), 'Không thêm được học sinh.'));
 router.post('/', ...staff, handle(req => service.createAccount(db, req.body), 'Không tạo được tài khoản.'));
 router.put('/leader', ...staff, handle(req => service.setGroupLeader(db, req.body), 'Không đổi được tổ trưởng.'));
 

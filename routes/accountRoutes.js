@@ -24,7 +24,6 @@ function handle(action, failMessage) {
 const db = supabaseAdmin;
 router.get('/', ...staff, handle(() => service.listAccounts(db), 'Không tải được danh sách tài khoản.'));
 router.post('/', ...staff, handle(req => service.createAccount(db, req.body), 'Không tạo được tài khoản.'));
-router.put('/:studentId/group', ...staff, handle(req => service.setStudentGroup(db, req.params.studentId, req.body), 'Không đổi được tổ.'));
 router.put('/leader', ...staff, handle(req => service.setGroupLeader(db, req.body), 'Không đổi được tổ trưởng.'));
 
 // Phải khai báo trước '/:studentId/...' để "teachers" không bị hiểu là một id

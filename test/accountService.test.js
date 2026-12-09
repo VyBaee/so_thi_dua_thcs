@@ -267,23 +267,3 @@ test('đếm số khi trùng qua cả 10, 11, 12: nmanh, nmanh1 ... nmanh9, nman
     assert.equal((await service.createAccount(db, { studentId: S1 }, fixed)).body.email, 'nmanh11@thcs.edu.vn');
 });
 
-test('đổi tổ cho học sinh: xếp cuối tổ mới, bỏ tổ trưởng tổ cũ, từ chối dữ liệu sai', async () => {
-    const db = fakeDb({ students: [
-        { id: S1, full_name: 'An', group_id: 1, position: 1 },
-        { id: S2, full_name: 'Bình', group_id: 2, position: 4 },
-        { id: S3, full_name: 'Chi', group_id: 2, position: 2, is_active: false }
-    ] });
-    db.state.groups[0].leader_student_id = S1;
-    const res = await service.setStudentGroup(db, S1, { groupId: 2 });
-    assert.deepEqual([res.status, res.body.groupName, res.body.wasLeader], [200, 'Tổ 2', true]);
-    const an = db.state.students.find(s => s.id === S1);
-    assert.deepEqual([an.group_id, an.position], [2, 5]);
-    assert.equal(db.state.groups[0].leader_student_id, null);
-
-    assert.equal((await service.setStudentGroup(db, S2, { groupId: 2 })).body.wasLeader, false); // cùng tổ: không đổi gì
-    assert.equal((await service.setStudentGroup(db, S2, { groupId: 99 })).status, 404);
-    assert.equal((await service.setStudentGroup(db, S2, { groupId: 'x' })).status, 400);
-    assert.equal((await service.setStudentGroup(db, 'abc', { groupId: 1 })).status, 400);
-    assert.equal((await service.setStudentGroup(db, S3, { groupId: 1 })).status, 409); // đã nghỉ
-    assert.equal((await service.setStudentGroup(db, uuid(77), { groupId: 1 })).status, 404);
-});

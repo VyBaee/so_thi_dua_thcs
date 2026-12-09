@@ -235,43 +235,7 @@ async function setGroupLeader(db, body) {
     return { status: 200, body: { success: true, groupId, studentId } };
 }
 
-// Chuyển học sinh sang tổ khác (xếp cuối tổ mới). Đang là tổ trưởng tổ cũ thì thôi làm tổ trưởng.
-async function setStudentGroup(db, studentId, body) {
-    if (!isUuid(studentId)) return fail(400, 'Học sinh không hợp lệ.');
-    const groupId = Number(body?.groupId);
-    if (!Number.isInteger(groupId)) return fail(400, 'Tổ không hợp lệ.');
-
-    const { data: students, error: studentError } = await db
-        .from('students').select('id, group_id, is_active').eq('id', studentId);
-    if (studentError) throw studentError;
-    const student = students[0];
-    if (!student) return fail(404, 'Không tìm thấy học sinh.');
-    if (student.is_active === false) return fail(409, 'Học sinh này đã nghỉ học.');
-
-    const { data: groups, error: groupError } = await db.from('groups').select('id, name, leader_student_id').eq('id', groupId);
-    if (groupError) throw groupError;
-    if (!groups[0]) return fail(404, 'Không tìm thấy tổ.');
-    if (student.group_id === groupId) return { status: 200, body: { success: true, groupId, groupName: groups[0].name, wasLeader: false } };
-
-    const { data: members, error: membersError } = await db.from('students').select('id, position').eq('group_id', groupId);
-    if (membersError) throw membersError;
-    const position = members.reduce((max, m) => Math.max(max, Number(m.position) || 0), 0) + 1;
-
-    const { error } = await db.from('students').update({ group_id: groupId, position }).eq('id', studentId);
-    if (error) throw error;
-
-    const { data: oldGroup, error: oldError } = await db.from('groups').select('id, leader_student_id').eq('id', student.group_id);
-    if (oldError) throw oldError;
-    const wasLeader = oldGroup[0]?.leader_student_id === studentId;
-    if (wasLeader) {
-        const { error: clearError } = await db.from('groups').update({ leader_student_id: null }).eq('id', student.group_id);
-        if (clearError) throw clearError;
-    }
-    return { status: 200, body: { success: true, groupId, groupName: groups[0].name, wasLeader } };
-}
-
 module.exports = {
-    setStudentGroup,
     listAccounts, createAccount, resetPassword, setLocked,
     createTeacherAccount, listTeachers, resetTeacherPassword, setTeacherLocked,
     setGroupLeader, generatePassword, emailFor, emailLocalPart

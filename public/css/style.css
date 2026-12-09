@@ -38,6 +38,7 @@ input[type=number] {
 }
 
 /* Học sinh (kể cả tổ trưởng): không sửa được bộ đề mục, ẩn các nút sửa đề mục trong bảng chấm */
-body[data-student="true"] #matrixTable [data-action] {
+body[data-student="true"] #matrixTable button[data-action],
+body[data-read-only="true"] #matrixTable button[data-count] {
     display: none;
 }

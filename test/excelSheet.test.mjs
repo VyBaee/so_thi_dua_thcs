@@ -44,7 +44,7 @@ const criteria = {
 const group = {
     name: 'Tổ 1',
     members: [
-        { id: 'a', name: 'Trần Quốc Bảo', minusChecked: { m1: true }, plusChecked: {}, scoreNumber: '' },
+        { id: 'a', name: 'Trần Quốc Bảo', minusChecked: { m1: 3 }, plusChecked: {}, scoreNumber: '' },
         { id: 'b', name: 'Lê Thu Hà', minusChecked: {}, plusChecked: { p1: true }, scoreNumber: ' 8, 4 ' }
     ]
 };
@@ -69,17 +69,21 @@ test('tiêu đề, ngày và dòng tên học sinh', () => {
     assert.equal(value(s, 4, 3), 'Lê Thu Hà');
 });
 
-test('dấu X nằm đúng ô của đúng học sinh', () => {
+test('ô đếm ghi số lần, đề mục "Giúp đỡ bạn tiến bộ" ghi X, đúng ô của đúng học sinh', () => {
     const s = build();
     assert.equal(value(s, 5, 1), 'NHÓM 1: ĐIỂM TRỪ');
     assert.equal(value(s, 6, 1), 'Đi học muộn');
-    assert.equal(value(s, 6, 2), 'X');
+    assert.equal(value(s, 6, 2), 3); // làm 3 lần
     assert.equal(value(s, 6, 3), '');
     assert.equal(value(s, 7, 2), '');
     assert.equal(value(s, 8, 1), 'NHÓM 2: ĐIỂM CỘNG');
     assert.equal(value(s, 9, 1), 'Phát biểu');
     assert.equal(value(s, 9, 2), '');
-    assert.equal(value(s, 9, 3), 'X');
+    assert.equal(value(s, 9, 3), 1);
+
+    const withHelp = build({ criteria: { ...criteria, plus: [...criteria.plus, { id: 'p2', label: 'Giúp đỡ bạn tiến bộ' }] }, group: { ...group, members: [{ ...group.members[1], plusChecked: { p1: 2, p2: true } }] } });
+    assert.equal(value(withHelp, 9, 2), 2);
+    assert.equal(value(withHelp, 10, 2), 'X');
 });
 
 test('dòng ghi số luôn là chữ và được cắt khoảng trắng', () => {

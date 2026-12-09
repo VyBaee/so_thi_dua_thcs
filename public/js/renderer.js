@@ -1,4 +1,4 @@
-import { evaluateMember, findInvalidScores, describeInvalidScores } from './evaluator.js';
+import { evaluateMember, findInvalidScores, describeInvalidScores, countOf, isSingleCriterion, MAX_COUNT } from './evaluator.js';
 import { rosterStatus } from './config.js';
 
 export function escapeHtml(str) {
@@ -22,7 +22,43 @@ const STAT_PILL_CLASSES = {
 };
 
 const NUMBER_INPUT_CLASS = 'w-24 sm:w-28 h-9 px-2 text-center text-xs sm:text-sm rounded-lg border focus:outline-none focus:ring-2 focus:ring-navy-800 transition';
-const CHECKED_CELL_CLASSES = { minus: 'bg-rose-50/90', plus: 'bg-emerald-50/90' };
+
+const MARK_STYLES = {
+    minus: { fill: 'bg-rose-50/90', accent: 'accent-rose-600', number: 'text-rose-700', button: 'border-rose-300 text-rose-700 hover:bg-rose-50' },
+    plus: { fill: 'bg-emerald-50/90', accent: 'accent-emerald-600', number: 'text-emerald-700', button: 'border-emerald-300 text-emerald-700 hover:bg-emerald-50' }
+};
+
+const markCellClass = (type, n) =>
+    `border-b border-r border-slate-200 p-0 text-center transition ${n > 0 ? MARK_STYLES[type].fill : 'hover:bg-slate-50'}`;
+
+// Ruột của một ô chấm: ô tích (đề mục "Giúp đỡ bạn tiến bộ") hoặc ô đếm số lần [-] n [+]
+function markCellInner(type, member, mIdx, item) {
+    const n = countOf((type === 'minus' ? member.minusChecked : member.plusChecked)?.[item.id]);
+    const ids = `data-member-idx="${mIdx}" data-type="${type}" data-criterion-id="${item.id}"`;
+    const style = MARK_STYLES[type];
+
+    if (isSingleCriterion(type, item)) {
+        return `
+            <label class="w-full h-11 flex items-center justify-center cursor-pointer select-none">
+                <input type="checkbox" ${n > 0 ? 'checked' : ''} data-action="toggle-check" ${ids}
+                    class="custom-checkbox ${style.accent} border-slate-300">
+            </label>`;
+    }
+    const btn = (action, label, disabled, title) =>
+        `<button type="button" data-action="${action}" data-count ${ids} ${disabled ? 'disabled' : ''} title="${title}"
+            class="w-7 h-7 rounded-md border bg-white text-base font-bold leading-none cursor-pointer disabled:opacity-30 disabled:cursor-default ${style.button}">${label}</button>`;
+    return `
+        <div class="h-11 flex items-center justify-center gap-1 select-none">
+            ${btn('count-sub', '−', n === 0, 'Giảm 1 lần')}
+            <span class="w-5 text-center text-sm font-bold ${n > 0 ? style.number : 'text-slate-300'}">${n}</span>
+            ${btn('count-add', '+', n >= MAX_COUNT, n >= MAX_COUNT ? `Tối đa ${MAX_COUNT} lần` : 'Thêm 1 lần')}
+        </div>`;
+}
+
+function markCellHtml(type, member, mIdx, item) {
+    const n = countOf((type === 'minus' ? member.minusChecked : member.plusChecked)?.[item.id]);
+    return `<td data-mark-cell data-member-idx="${mIdx}" data-type="${type}" data-criterion-id="${item.id}" class="${markCellClass(type, n)}">${markCellInner(type, member, mIdx, item)}</td>`;
+}
 
 // Thống kê nhanh xếp loại
 function renderStats(evaluations) {
@@ -76,10 +112,13 @@ export function updateMemberColumn(appState, memberIdx) {
     const evaluations = members.map(m => evaluateMember(m, appState.criteria));
     const ev = evaluations[memberIdx];
 
-    table.querySelectorAll(`input[data-action="toggle-check"][data-member-idx="${memberIdx}"]`).forEach(box => {
-        const cell = box.closest('td');
-        cell.classList.toggle(CHECKED_CELL_CLASSES[box.dataset.type], box.checked);
-        cell.classList.toggle('hover:bg-slate-50', !box.checked);
+    table.querySelectorAll(`td[data-mark-cell][data-member-idx="${memberIdx}"]`).forEach(cell => {
+        const { type, criterionId } = cell.dataset;
+        const item = appState.criteria[type].find(c => String(c.id) === criterionId);
+        if (!item) return;
+        const n = countOf((type === 'minus' ? members[memberIdx].minusChecked : members[memberIdx].plusChecked)?.[item.id]);
+        cell.className = markCellClass(type, n);
+        if (!isSingleCriterion(type, item)) cell.innerHTML = markCellInner(type, members[memberIdx], memberIdx, item);
     });
 
     const input = table.querySelector(`input[data-action="update-number"][data-member-idx="${memberIdx}"]`);
@@ -173,28 +212,13 @@ export function renderActiveGroupMatrix(appState) {
                 </div>
             </td>
             <td colspan="${Math.max(1, members.length)}" class="bg-rose-50/40 px-3 py-1.5 text-[11px] text-rose-700 italic">
-                Tích vào ô tương ứng với thành viên vi phạm
+                Bấm + ở ô của thành viên vi phạm, mỗi lần vi phạm là một lần bấm (bấm − nếu nhầm)
             </td>
         </tr>
     `;
 
     const minusRowsHtml = criteria.minus.map((item, cIdx) => {
-        const cellsHtml = members.map((m, mIdx) => {
-            const isChecked = !!(m.minusChecked && m.minusChecked[item.id]);
-            return `
-                <td class="border-b border-r border-slate-200 p-0 text-center transition ${isChecked ? 'bg-rose-50/90' : 'hover:bg-slate-50'}">
-                    <label class="w-full h-11 flex items-center justify-center cursor-pointer select-none">
-                        <input type="checkbox"
-                            ${isChecked ? 'checked' : ''}
-                            data-action="toggle-check"
-                            data-member-idx="${mIdx}"
-                            data-type="minus"
-                            data-criterion-id="${item.id}"
-                            class="custom-checkbox accent-rose-600 border-slate-300">
-                    </label>
-                </td>
-            `;
-        }).join('');
+        const cellsHtml = members.map((m, mIdx) => markCellHtml('minus', m, mIdx, item)).join('');
 
         return `
             <tr class="group/row">
@@ -232,28 +256,13 @@ export function renderActiveGroupMatrix(appState) {
                 </div>
             </td>
             <td colspan="${Math.max(1, members.length)}" class="bg-emerald-50/40 px-3 py-1.5 text-[11px] text-emerald-800 italic">
-                Tích vào ô thành tích để cộng điểm hoặc gỡ điểm lỗi
+                Bấm + mỗi lần có thành tích để cộng điểm hoặc gỡ điểm lỗi (\"Giúp đỡ bạn tiến bộ\" chỉ tích một lần)
             </td>
         </tr>
     `;
 
     const plusRowsHtml = criteria.plus.map((item, cIdx) => {
-        const cellsHtml = members.map((m, mIdx) => {
-            const isChecked = !!(m.plusChecked && m.plusChecked[item.id]);
-            return `
-                <td class="border-b border-r border-slate-200 p-0 text-center transition ${isChecked ? 'bg-emerald-50/90' : 'hover:bg-slate-50'}">
-                    <label class="w-full h-11 flex items-center justify-center cursor-pointer select-none">
-                        <input type="checkbox"
-                            ${isChecked ? 'checked' : ''}
-                            data-action="toggle-check"
-                            data-member-idx="${mIdx}"
-                            data-type="plus"
-                            data-criterion-id="${item.id}"
-                            class="custom-checkbox accent-emerald-600 border-slate-300">
-                    </label>
-                </td>
-            `;
-        }).join('');
+        const cellsHtml = members.map((m, mIdx) => markCellHtml('plus', m, mIdx, item)).join('');
 
         return `
             <tr class="group/row">

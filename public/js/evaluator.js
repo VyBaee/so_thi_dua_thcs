@@ -96,10 +96,26 @@ export function rankFromScore(finalScore, hasAnyPenalty) {
     return { rank, badgeClass };
 }
 
+// Mỗi ô (đề mục x học sinh) là số lần, tối đa MAX_COUNT. Bản cũ lưu true/false: true tính là 1 lần.
+export const MAX_COUNT = 9;
+export const SINGLE_PLUS_LABEL = 'Giúp đỡ bạn tiến bộ'; // đề mục cộng này luôn chỉ là ô tích (0 hoặc 1 lần)
+
+export function countOf(value) {
+    if (value === true) return 1;
+    const n = Number(value);
+    return Number.isInteger(n) && n > 0 ? Math.min(n, MAX_COUNT) : 0;
+}
+
+export function isSingleCriterion(type, criterion) {
+    return type === 'plus' && String(criterion?.label || '').trim().toLowerCase() === SINGLE_PLUS_LABEL.toLowerCase();
+}
+
+const totalCount = (list, marks) => list.reduce((sum, c) => sum + countOf(marks?.[c.id]), 0);
+
 // Tính xếp loại chữ cho từng thành viên
 export function evaluateMember(member, criteria) {
-    const minusCount = criteria.minus.filter(c => member.minusChecked?.[c.id]).length;
-    const plusCount = criteria.plus.filter(c => member.plusChecked?.[c.id]).length;
+    const minusCount = totalCount(criteria.minus, member.minusChecked);
+    const plusCount = totalCount(criteria.plus, member.plusChecked);
     const { parsedScores, netDelta, hasPenaltyScore } = parseCommaScores(member.scoreNumber);
 
     const finalScore = Math.max(0, minusCount - plusCount + netDelta);

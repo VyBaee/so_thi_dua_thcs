@@ -1,6 +1,7 @@
 import { persistState } from './config.js';
 import { apiFetch } from './api.js';
 import { renderActiveGroupMatrix, updateMemberColumn, escapeHtml } from './renderer.js';
+import { countOf, MAX_COUNT } from './evaluator.js';
 import { saveCurrentGroupToDB, exportCurrentGroupExcel } from './exporter.js';
 import { openSheet, sheetEdited } from './sheet.js';
 
@@ -153,16 +154,29 @@ export function bindGlobalActions(appState) {
             const member = group.members[memberIdx];
             if (!member) return;
 
-            if (type === 'minus') {
-                if (!member.minusChecked) member.minusChecked = {};
-                member.minusChecked[criterionId] = target.checked;
-            } else {
-                if (!member.plusChecked) member.plusChecked = {};
-                member.plusChecked[criterionId] = target.checked;
-            }
+            const key = type === 'minus' ? 'minusChecked' : 'plusChecked';
+            if (!member[key]) member[key] = {};
+            member[key][criterionId] = target.checked ? 1 : 0;
             sheetEdited(appState);
             updateMemberColumn(appState, memberIdx);
         }
+    });
+
+    // Ô đếm số lần: nút + và − (tối đa MAX_COUNT lần mỗi ô)
+    matrixTable.addEventListener('click', (e) => {
+        const button = e.target.closest('button[data-count]');
+        if (!button || button.disabled) return;
+        const memberIdx = parseInt(button.dataset.memberIdx, 10);
+        const group = appState.groups[appState.activeGroupIndex];
+        const member = group.members[memberIdx];
+        if (!member) return;
+
+        const key = button.dataset.type === 'minus' ? 'minusChecked' : 'plusChecked';
+        if (!member[key]) member[key] = {};
+        const next = countOf(member[key][button.dataset.criterionId]) + (button.dataset.action === 'count-add' ? 1 : -1);
+        member[key][button.dataset.criterionId] = Math.max(0, Math.min(MAX_COUNT, next));
+        sheetEdited(appState);
+        updateMemberColumn(appState, memberIdx);
     });
 
     matrixTable.addEventListener('input', (e) => {

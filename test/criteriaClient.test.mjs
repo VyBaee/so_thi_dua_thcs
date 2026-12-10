@@ -16,8 +16,8 @@ const makeCriteria = () => ({
 test('marksFromRecord: nhãn còn trong bộ đề mục thì đánh dấu đúng ID thật', () => {
     const criteria = makeCriteria();
     const marks = marksFromRecord({ minusViolations: ['Mất trật tự'], plusAchievements: ['Phát biểu'], scoreRawInput: '8' }, criteria);
-    assert.deepEqual(marks.minusChecked, { [uuidB]: true });
-    assert.deepEqual(marks.plusChecked, { [uuidP]: true });
+    assert.deepEqual(marks.minusChecked, { [uuidB]: 1 });
+    assert.deepEqual(marks.plusChecked, { [uuidP]: 1 });
     assert.equal(marks.scoreNumber, '8');
     assert.equal(criteria.minus.length, 2); // không thêm gì
 });
@@ -28,7 +28,7 @@ test('marksFromRecord: nhãn không còn trong bộ đề mục thành đề m�
     const old = criteria.minus.find(c => c.old);
     assert.equal(old.label, 'Nhãn đã bị ẩn');
     assert.ok(old.id.startsWith('old_minus_'));
-    assert.deepEqual(marks.minusChecked, { [old.id]: true });
+    assert.deepEqual(marks.minusChecked, { [old.id]: 1 });
 
     // Dấu chấm ở đề mục cũ vẫn được ghi lại khi lưu, nên lịch sử không bị mất
     const entry = toEntry({ ...marks }, criteria);
@@ -99,4 +99,22 @@ test('loadState: không còn lấy bộ đề mục từ localStorage, vẫn nh�
     } finally {
         delete globalThis.localStorage;
     }
+});
+
+test('làm nhiều lần: tên đề mục lặp trong bản ghi <-> số lần của ô, bản ghi cũ (mỗi tên một lần) vẫn đúng', () => {
+    const criteria = makeCriteria();
+    const record = { minusViolations: ['Đi học muộn', 'Mất trật tự', 'Đi học muộn', 'Đi học muộn'], plusAchievements: ['Phát biểu', 'Phát biểu'], scoreRawInput: '' };
+    const marks = marksFromRecord(record, criteria);
+    assert.deepEqual(marks.minusChecked, { [uuidA]: 3, [uuidB]: 1 });
+    assert.deepEqual(marks.plusChecked, { [uuidP]: 2 });
+    const entry = toEntry(marks, criteria);
+    assert.deepEqual([...entry.minusViolations].sort(), ['Mất trật tự', 'Đi học muộn', 'Đi học muộn', 'Đi học muộn'].sort());
+    assert.equal(entry.plusAchievements.length, 2);
+    assert.deepEqual(toEntry({ minusChecked: { [uuidA]: true, [uuidB]: 0 }, plusChecked: {} }, criteria).minusViolations, ['Đi học muộn']); // true cũ = 1 lần
+
+    // Đề mục cũ bị ẩn mà làm 2 lần: vẫn là một dòng với 2 lần
+    const c2 = makeCriteria();
+    const m2 = marksFromRecord({ minusViolations: ['Cũ', 'Cũ'], plusAchievements: [], scoreRawInput: '' }, c2);
+    assert.equal(c2.minus.filter(c => c.old).length, 1);
+    assert.deepEqual(Object.values(m2.minusChecked), [2]);
 });

@@ -1,6 +1,8 @@
 // Bản nháp chấm điểm, tách theo tài khoản + ngày + tổ.
 // Chỉ lưu học sinh có thay đổi, theo TÊN đề mục (giống bản ghi trong DB), kèm "base"
 // là dấu vết điểm trong DB lúc sửa, để biết nơi khác có sửa điểm em đó hay không.
+import { countOf } from './evaluator.js';
+
 const DRAFT_PREFIX = 'thcs_draft_v1';
 
 export function draftKey(userId, date, groupId) {
@@ -53,7 +55,8 @@ export function sheetNoteOf(records, groupId) {
 }
 
 export function toEntry(member, criteria) {
-    const labelsOf = (list, checked) => list.filter(c => checked?.[c.id]).map(c => c.label);
+    // Làm n lần thì tên đề mục lặp n lần (bản ghi cũ mỗi tên một lần vẫn đúng nghĩa 1 lần)
+    const labelsOf = (list, marks) => list.flatMap(c => Array(countOf(marks?.[c.id])).fill(c.label));
     return {
         minusViolations: labelsOf(criteria.minus, member.minusChecked),
         plusAchievements: labelsOf(criteria.plus, member.plusChecked),
@@ -77,12 +80,17 @@ export function marksFromRecord(record, criteria) {
     [['minus', r.minusViolations, marks.minusChecked], ['plus', r.plusAchievements, marks.plusChecked]]
         .forEach(([type, labels, target]) => {
             labels.forEach(label => {
-                let criterion = criteria[type].find(c => c.label === label && !target[c.id]);
-                if (!criterion) {
-                    criterion = { id: `old_${type}_${criteria[type].length}`, label, old: true };
+                const same = criteria[type].filter(c => c.label === label);
+                const unused = same.find(c => !target[c.id]);
+                if (unused) {
+                    target[unused.id] = 1;
+                } else if (same.length) {
+                    target[same[0].id] += 1; // tên lặp lại: thêm một lần
+                } else {
+                    const criterion = { id: `old_${type}_${criteria[type].length}`, label, old: true };
                     criteria[type].push(criterion);
+                    target[criterion.id] = 1;
                 }
-                target[criterion.id] = true;
             });
         });
 

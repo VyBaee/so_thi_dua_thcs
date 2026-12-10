@@ -3,7 +3,7 @@ import { escapeHtml } from './renderer.js';
 import { bindGlobalActions } from './actions.js';
 import { openSheet, setDbStatus, showTableMessage } from './sheet.js';
 import { setupWeekPicker } from './weekPicker.js';
-import { loadPermissions } from './permissions.js';
+import { loadPermissions, sameGroup } from './permissions.js';
 
 export let appState = loadState();
 
@@ -34,7 +34,7 @@ async function loadRoster() {
 function selectLeaderGroup() {
     const leaderId = appState.permissions?.leaderGroupId;
     if (leaderId === null || leaderId === undefined) return;
-    const index = appState.groups.findIndex(g => String(g.id) === String(leaderId));
+    const index = appState.groups.findIndex(g => sameGroup(g.id, leaderId));
     if (index === -1) return;
     appState.activeGroupIndex = index;
     document.getElementById('groupSelectorDesktop').value = String(index);

@@ -81,6 +81,7 @@
                 <!-- <select id="groupSelectorMobile" class="hidden"></select> -->
 
                 <span id="viewOnlyBadge" class="<%= viewOnly ? '' : 'hidden ' %>text-[11px] font-bold uppercase tracking-wide bg-slate-700 text-slate-100 px-2 py-1 rounded cursor-help">Chỉ xem</span>
+                <span id="viewOnlyReason" class="hidden text-[11px] text-amber-200 max-w-[220px] leading-tight"></span>
 
                 <!-- Ô chọn ngày: chỉ dùng khi chưa có lịch năm học (xem weekPicker.js) -->
                 <div id="datePicker" class="flex items-center bg-navy-800 rounded-lg border border-slate-600 px-2.5 py-1.5">
@@ -114,7 +115,7 @@
             <!-- Thông tin User & Nút Đăng xuất -->
             <% if (typeof user !== 'undefined' && user) { %>
             <div class="flex items-center gap-2 pl-2 border-l border-slate-700 ml-auto lg:ml-0">
-                <span class="text-xs text-slate-300 hidden sm:inline"><%= user.fullName %></span>
+                <span class="text-xs text-slate-300 hidden sm:inline" title="<%= user.email %>"><%= user.fullName %> <em class="not-italic text-slate-400">(<%= user.email %>)</em></span>
                 <button type="button" id="btnLogout" class="bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition cursor-pointer">
                     Đăng xuất
                 </button>

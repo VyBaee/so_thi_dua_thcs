@@ -1,6 +1,7 @@
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_MEMBERS = 100;
 const MAX_CRITERIA = 50;
+const MAX_LABELS = 500; // mỗi đề mục có thể lặp nhiều lần (tối đa 9 lần mỗi ô)
 const MAX_TEXT = 200;
 
 function isValidDate(value) {
@@ -20,7 +21,7 @@ function isText(value) {
 }
 
 function isLabelList(value) {
-    return Array.isArray(value) && value.length <= MAX_CRITERIA && value.every(isText);
+    return Array.isArray(value) && value.length <= MAX_LABELS && value.every(isText);
 }
 
 function parseSheetQuery(query) {

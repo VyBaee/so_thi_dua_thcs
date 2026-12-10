@@ -83,3 +83,18 @@ test('evaluateMember: cộng gộp ô tích và ô ghi số', () => {
     assert.equal(r.rank, 'Khá nhắc nhở');
     assert.equal(r.numberNetDelta, 2);
 });
+test('ô đếm số lần: mỗi lần là một điểm, true cũ tính 1 lần, tối đa 9, số lẻ hay âm bị bỏ', async () => {
+    const { countOf, MAX_COUNT } = await import('../public/js/evaluator.js');
+    assert.deepEqual([true, false, undefined, 0, 3, 9, 15, -2, 1.5, '4'].map(countOf), [1, 0, 0, 0, 3, 9, 9, 0, 0, 4]);
+    assert.equal(MAX_COUNT, 9);
+    const crit = { minus: [{ id: 'a' }, { id: 'b' }], plus: [{ id: 'p' }] };
+    const r = evaluateMember({ minusChecked: { a: 3, b: 2 }, plusChecked: { p: 1 } }, crit); // 5 - 1 = 4 điểm trừ
+    assert.deepEqual([r.finalScore, r.rank], [4, 'Khá nhắc nhở']);
+});
+
+test('đề mục "Giúp đỡ bạn tiến bộ" luôn là ô tích, đề mục cộng khác thì đếm được', async () => {
+    const { isSingleCriterion } = await import('../public/js/evaluator.js');
+    assert.equal(isSingleCriterion('plus', { label: ' Giúp đỡ bạn tiến bộ ' }), true);
+    assert.equal(isSingleCriterion('plus', { label: 'Phát biểu xây dựng bài' }), false);
+    assert.equal(isSingleCriterion('minus', { label: 'Giúp đỡ bạn tiến bộ' }), false);
+});

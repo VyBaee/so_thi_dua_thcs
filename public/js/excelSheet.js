@@ -1,6 +1,6 @@
 // Dựng file Excel (.xlsx) đã định dạng sẵn cho bảng chấm của một tổ.
 // ExcelJS được truyền vào từ ngoài, nên dùng được cả ở trình duyệt (tải bằng CDN) lẫn trong kiểm thử.
-import { evaluateMember } from './evaluator.js';
+import { evaluateMember, countOf, isSingleCriterion } from './evaluator.js';
 
 const LABEL_WIDTH = 46;
 const MIN_NAME_WIDTH = 14;
@@ -151,8 +151,10 @@ export function buildGroupWorkbook(ExcelJS, { group, criteria, date, note }) {
 
             members.forEach((m, i) => {
                 const cell = sheet.getCell(row, i + 2);
-                const checked = Boolean(m[checkedKey]?.[item.id]);
-                cell.value = checked ? 'X' : '';
+                const n = countOf(m[checkedKey]?.[item.id]);
+                const checked = n > 0;
+                const single = isSingleCriterion(checkedKey === 'minusChecked' ? 'minus' : 'plus', item);
+                cell.value = !checked ? '' : single ? 'X' : n; // đề mục đếm số lần ghi số lần
                 cell.font = { bold: true, size: 12 };
                 cell.alignment = { horizontal: 'center', vertical: 'middle' };
                 cell.border = BORDERS;
